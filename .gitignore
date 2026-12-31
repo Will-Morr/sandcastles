@@ -1,0 +1,7 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+*_score.png
+!examples/*_score.png
+assets/scoring_card.jpg

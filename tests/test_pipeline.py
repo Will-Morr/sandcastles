@@ -1,0 +1,49 @@
+"""End-to-end: photo in, castle and score out, checked against hand labels."""
+
+from pathlib import Path
+
+import pytest
+
+from sandcastles import Castle, score
+from sandcastles.cli import main
+from sandcastles.pipeline import CastleReader
+
+FIX = Path(__file__).parent / "fixtures"
+CASES = ["castle_01", "castle_02"]
+FIELDS = ["sky", "lo", "hi", "stars", "shells", "shovels", "buckets", "birds"]
+
+
+@pytest.fixture(scope="module", params=CASES)
+def case(request):
+    name = request.param
+    return name, CastleReader().read(FIX / f"{name}.jpg"), Castle.load(FIX / f"{name}.json")
+
+
+def test_every_tile_matches_labels(case):
+    name, res, truth = case
+    got = {(r, c): t for r, c, t in res.castle.tiles()}
+    want = {(r, c): t for r, c, t in truth.tiles()}
+    assert got.keys() == want.keys(), f"{name}: tile positions differ"
+    errors = []
+    for rc, t in want.items():
+        for f in FIELDS:
+            a, b = getattr(got[rc], f), getattr(t, f)
+            if f == "stars":
+                a, b = sorted(a), sorted(b)
+            if a != b:
+                errors.append(f"{rc} {f}: read {a}, expected {b}")
+    assert not errors, f"{name}:\n" + "\n".join(errors)
+
+
+def test_score_matches_labels(case):
+    _, res, truth = case
+    assert res.score.parts == score(truth).parts
+
+
+def test_cli_writes_review_and_json(tmp_path, capsys):
+    out, js = tmp_path / "review.png", tmp_path / "castle.json"
+    assert main(["score", str(FIX / "castle_02.jpg"), "-o", str(out), "--json", str(js)]) == 0
+    assert out.stat().st_size > 10_000
+    assert "TOTAL      45" in capsys.readouterr().out
+    assert main(["rescore", str(js)]) == 0
+    assert "TOTAL      45" in capsys.readouterr().out

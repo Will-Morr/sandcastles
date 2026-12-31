@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#cde8f8">
+<title>Sandcastles scorer</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🏰</text></svg>">
+<style>
+  :root { --bg:#cde8f8; --ink:#12324a; --sand:#f4e3c1; --coral:#ff6b4a; --muted:#4d6b80; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100dvh; background:var(--bg); color:var(--ink);
+         font:17px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+  main { max-width:760px; margin:0 auto; padding:28px 18px 48px; }
+  h1 { font-size:30px; line-height:1.1; margin:0 0 6px; letter-spacing:-.01em; }
+  p.lede { margin:0 0 24px; color:var(--muted); }
+  .card { background:#fff; border-radius:18px; padding:20px; box-shadow:0 1px 0 rgba(18,50,74,.08), 0 8px 24px rgba(18,50,74,.08); }
+  .buttons { display:grid; gap:12px; }
+  button, label.btn { appearance:none; border:0; border-radius:14px; padding:16px 18px; font:inherit; font-weight:650;
+         text-align:center; cursor:pointer; display:block; width:100%; }
+  .primary { background:var(--coral); color:#fff; }
+  .secondary { background:var(--sand); color:var(--ink); }
+  button:focus-visible, label.btn:focus-within { outline:3px solid var(--ink); outline-offset:2px; }
+  input[type=file] { position:absolute; width:1px; height:1px; opacity:0; }
+  .tips { margin:16px 0 0; padding:0 0 0 20px; color:var(--muted); font-size:15px; }
+  .tips li { margin:2px 0; }
+  #busy { display:none; text-align:center; padding:28px 0 8px; }
+  .spinner { width:44px; height:44px; margin:0 auto 12px; border-radius:50%; border:5px solid var(--sand);
+             border-top-color:var(--coral); animation:spin .9s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #result { display:none; }
+  .total { display:flex; align-items:baseline; gap:10px; margin:0 0 14px; }
+  .total b { font-size:56px; line-height:1; }
+  .total span { color:var(--muted); }
+  #review { width:100%; height:auto; border-radius:12px; display:block; background:var(--bg); }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
+  #error { display:none; background:#ffe6df; color:#7a2410; border-radius:12px; padding:14px 16px; margin:0 0 16px; }
+  footer { margin-top:28px; font-size:13px; color:var(--muted); text-align:center; }
+  @media (prefers-reduced-motion:reduce) { .spinner { animation-duration:3s; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>Sandcastles scorer</h1>
+  <p class="lede">Snap your finished castle and get its score, with a picture showing where every point came from.</p>
+
+  <div id="error" role="alert"></div>
+
+  <section class="card" id="pick">
+    <div class="buttons">
+      <label class="btn primary">Take a photo
+        <input type="file" accept="image/*" capture="environment" data-photo>
+      </label>
+      <label class="btn secondary">Choose from photos
+        <input type="file" accept="image/*" data-photo>
+      </label>
+    </div>
+    <ul class="tips">
+      <li>Shoot from straight above, with the castle filling most of the frame.</li>
+      <li>Any rotation is fine. Even light, no harsh shadows.</li>
+    </ul>
+  </section>
+
+  <section class="card" id="busy" aria-live="polite">
+    <div class="spinner"></div>
+    Reading tiles…
+  </section>
+
+  <section id="result" aria-live="polite">
+    <div class="card">
+      <div class="total"><b id="total">0</b><span id="summary"></span></div>
+      <img id="review" alt="Score breakdown for the photographed castle">
+      <div class="row">
+        <button class="primary" id="share">Share</button>
+        <button class="secondary" id="again">Score another</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>Photos are scored in memory and not stored. Check the picture: if a tile was misread, the total will be off.</footer>
+</main>
+<script>
+const $ = (id) => document.getElementById(id);
+let reviewBlob = null;
+
+function show(state) {
+  $("pick").style.display = state === "pick" ? "" : "none";
+  $("busy").style.display = state === "busy" ? "block" : "none";
+  $("result").style.display = state === "result" ? "block" : "none";
+}
+
+function fail(msg) {
+  $("error").textContent = msg;
+  $("error").style.display = "block";
+  show("pick");
+}
+
+document.querySelectorAll("[data-photo]").forEach((input) => input.addEventListener("change", async () => {
+  const file = input.files[0];
+  input.value = "";
+  if (!file) return;
+  $("error").style.display = "none";
+  show("busy");
+  const body = new FormData();
+  body.append("photo", file);
+  try {
+    const r = await fetch("api/score", { method: "POST", body });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) return fail(data.detail || `Something went wrong (${r.status}). Try again.`);
+    $("total").textContent = data.total;
+    $("summary").textContent = `points · ${data.tiles} tiles`;
+    $("review").src = data.review;
+    reviewBlob = await (await fetch(data.review)).blob();
+    show("result");
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  } catch (e) {
+    fail("Couldn't reach the scorer. Check your connection and try again.");
+  }
+}));
+
+$("again").addEventListener("click", () => show("pick"));
+
+$("share").addEventListener("click", async () => {
+  if (!reviewBlob) return;
+  const file = new File([reviewBlob], "sandcastles-score.png", { type: "image/png" });
+  const text = `Our castle scored ${$("total").textContent} in Sandcastles`;
+  if (navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], text }); } catch (e) { /* cancelled */ }
+    return;
+  }
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(reviewBlob);
+  a.download = file.name;
+  a.click();
+  URL.revokeObjectURL(a.href);
+});
+</script>
+</body>
+</html>

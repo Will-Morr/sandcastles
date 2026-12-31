@@ -1,5 +1,88 @@
+> [!WARNING]
+> **VIBE CODE WARNING.** This project was written almost entirely by an AI coding assistant, with a human checking the results rather than every line. Its colour thresholds are tuned on just two photos. It works on those, but expect misreads on other lighting, cameras and table colours. Check the review image before trusting a score.
+
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
-# sandcastlesscoring
+# sandcastles
 
-Created in [T3 Code](https://t3.codes).
+Score a **Sandcastles** castle (Pandasaurus Games, 2026) from a photo, using a classical computer-vision pipeline built on OpenCV, with no ML models or cloud calls. It writes a review image so you can check the score at a glance.
+
+![review image](examples/castle_02_score.png)
+
+```bash
+uv sync
+uv run sandcastles score photo.jpg              # prints the breakdown, writes photo_score.png
+uv run sandcastles score photo.jpg --json c.json --debug dbg/
+uv run sandcastles rescore c.json               # re-score after fixing a misread by hand
+uv run sandcastles tiles photo.jpg -o tiles/    # dump upright tile crops + readings
+```
+
+From Python:
+
+```python
+from sandcastles import read_castle
+res = read_castle("photo.jpg")
+res.score.total, res.score.parts, res.castle.to_dict()
+```
+
+## Web app
+
+Live at **https://bot.willmorrison.net**. A phone-friendly page: take a photo, get the total and the review image, then share it.
+
+```bash
+uv run --extra web sandcastles-web          # http://localhost:8000
+```
+
+Photos are scored in memory and never stored. One photo is scored at a time; each takes about 1 s and 200 MB.
+
+To deploy on a server with Python 3.12 and Caddy, run `deploy/deploy.sh root@host`. It installs the app to `/srv/sandcastles` and runs it as a systemd service on `127.0.0.1:8090`. Then point a Caddy site at it:
+
+```
+sandcastles.example.com {
+    request_body { max_size 30MB }
+    reverse_proxy localhost:8090
+}
+```
+
+## Taking the photo
+
+Shoot from roughly overhead, from any side of the table: the pipeline works out which way is up. Get the whole castle in frame, on a darker surface than the tiles, with even light. Ordinary phone resolution and JPEG quality are plenty.
+
+## Scoring rules
+
+These come from the printed scoring card in the box, and are implemented in `src/sandcastles/scoring.py`:
+
+| Category | Rule |
+|---|---|
+| Windows | Each tile has 2 window rows, so a castle has 10. Each row scores by its window count: 0-4 → 0, 5-8 → 1, 9-11 → 2, 12-13 → 3, 14 → 4, 15+ → 5, +1 per window over 15 |
+| Birds | Total birds 1, 2, 3, 4, 5, 6, 7+ → 1, 1, 2, 3, 5, 8, 13 |
+| Starfish | 3 per pair of same-colour starfish on orthogonally adjacent tiles (card shapes: diagonal 0, pair 3, L 6, square 12) |
+| Shells / shovels / buckets | 1 / 2 / 3 each |
+| Sky tiles | 5 for having 5. Sky tiles drop onto the top sand tile in their column before scoring |
+
+## The pipeline
+
+```
+photo ─► tile mask ─► square blobs ─► lattice homography ─► occupied cells
+      ─► rectify each tile ─► find "up" ─► read each tile ─► Castle ─► Score ─► review image
+```
+
+| Stage | Module | How |
+|---|---|---|
+| Segment | `vision/lattice.py` | Tiles are light sand or sky blue on a dark table. Holes are filled, and near-square blobs are kept as clean tiles. |
+| Lattice | `vision/lattice.py` | Clean tiles are clustered into rows and columns, then a homography is fitted from lattice coordinates to pixels. This absorbs rotation, scale and perspective. Odd-shaped tiles (the starter) are found as occupied cells and snapped onto their edges. |
+| Orientation | `vision/orient.py` | Sky bands vote for "up". A gravity check (no floating sand tiles, castle at most 5 tall) breaks ties and handles castles with no sky tiles. |
+| Tile reading | `vision/features.py` | Each upright tile is brightness-normalised against its sand, then read. **Windows:** amber fill at the 2 × 4 fixed slots, with big amber shapes (the starter door) ignored. **Starfish:** per-colour blobs that are *spiky* (convexity defects). **Shells/buckets:** lavender plus white numeral. A bucket has a pale body under its rim; a golden shell is non-spiky yellow with a numeral. **Shovels:** orange-red blade with a "2", told apart from small red starfish by hue. **Birds:** white shapes on the sky that are not smooth convex clouds; birds overlapping a cloud are recovered with a morphological opening. |
+| Report | `report.py` | The castle is rebuilt from the photo's own tiles, with starfish pair links, window-row chips and the breakdown. |
+
+Every threshold is in `vision/config.py` (`VisionConfig`) and can be overridden with `--config overrides.json`. Detectors return `Detection`s, so any one of them can be swapped for a learned model, and `sandcastles tiles` dumps labelled crops to train one.
+
+## Accuracy
+
+`tests/fixtures/` holds two hand-labelled photos with 38 tiles between them. Both are read exactly, tile for tile, in `tests/test_pipeline.py`. They stay correct when rotated 90/180/270°, tilted, scaled 0.5×–1.5×, made ±15% brighter or darker, or saved as JPEG at quality 75. Heavy JPEG compression (quality 50) starts to lose the small symbols.
+
+The colour thresholds are calibrated on these two photos and one tile set's art, so **check the review image**. If something is misread, save `--json`, fix that tile, and run `rescore`. Adding a misread photo and its labels to `tests/fixtures/` is the way to tune further.
+
+```bash
+uv run pytest
+```

@@ -1,0 +1,313 @@
+"""Stage 4: read one upright, rectified tile.
+
+Everything here works on a square BGR tile image whose top is the castle's
+up. Each detector is a small function returning ``Detection``s so they can
+be swapped for learned models later without touching the rest of the
+pipeline.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import cv2
+import numpy as np
+
+from .config import VisionConfig
+from .lattice import in_ranges
+
+
+@dataclass
+class Detection:
+    label: str  # e.g. "window", "star:pink", "shell", "bird"
+    box: tuple[int, int, int, int]  # x, y, w, h in tile pixels
+    score: float = 1.0
+
+
+@dataclass
+class TileReading:
+    sky: bool
+    sky_frac: float
+    lo: int
+    hi: int
+    slots: dict[str, list[bool]]
+    stars: list[str]
+    shells: int
+    shovels: int
+    buckets: int
+    birds: int
+    detections: list[Detection] = field(default_factory=list)
+
+
+@dataclass
+class _Blob:
+    mask: np.ndarray
+    area: int
+    box: tuple[int, int, int, int]
+    solidity: float  # area / convex hull area
+    centroid: tuple[float, float]
+    spikes: int  # deep concavities between arms (a starfish has 5)
+
+    @property
+    def aspect(self) -> float:
+        _, _, w, h = self.box
+        return w / max(h, 1)
+
+
+def _ellipse(k: int):
+    k = max(3, k) | 1
+    return cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (k, k))
+
+
+def fill_holes(mask: np.ndarray) -> np.ndarray:
+    cs, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    out = np.zeros_like(mask)
+    cv2.drawContours(out, cs, -1, 255, cv2.FILLED)
+    return out
+
+
+def _blobs(mask: np.ndarray, min_area: float, close: int = 0, fill: bool = True) -> list[_Blob]:
+    if close:
+        mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _ellipse(close))
+    if fill:
+        mask = fill_holes(mask)
+    n, lab, st, cen = cv2.connectedComponentsWithStats(mask)
+    out = []
+    for i in range(1, n):
+        a = int(st[i, cv2.CC_STAT_AREA])
+        if a < min_area:
+            continue
+        m = (lab == i).astype(np.uint8)
+        cs, _ = cv2.findContours(m, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)
+        cnt = max(cs, key=cv2.contourArea)
+        hull = cv2.convexHull(cnt)
+        x, y, w, h = (int(v) for v in st[i, :4])
+        out.append(_Blob(m, a, (x, y, w, h), a / max(cv2.contourArea(hull), 1.0),
+                         (float(cen[i][0]), float(cen[i][1])), _spikes(cnt, max(w, h))))
+    return out
+
+
+def _spikes(cnt: np.ndarray, size: float) -> int:
+    """Count convexity defects deeper than 12% of the blob size."""
+    if len(cnt) < 5:
+        return 0
+    idx = cv2.convexHull(cnt, returnPoints=False)
+    try:
+        d = cv2.convexityDefects(cnt, idx)
+    except cv2.error:
+        return 0
+    if d is None:
+        return 0
+    return int(np.sum(d.reshape(-1, 4)[:, 3] / 256.0 > 0.12 * size))
+
+
+def _inside(pt, box, pad=0) -> bool:
+    x, y, w, h = box
+    return x - pad <= pt[0] <= x + w + pad and y - pad <= pt[1] <= y + h + pad
+
+
+def normalize_brightness(hsv: np.ndarray, cfg: VisionConfig) -> np.ndarray:
+    """Scale V so this tile's sand matches the calibrated sand brightness.
+    Per tile, so it also evens out shadows across the table."""
+    h, s, v = cv2.split(hsv)
+    sand = (h >= 12) & (h <= 26) & (s < 110) & (v > 90)
+    if sand.sum() < 0.1 * sand.size:
+        return hsv
+    gain = float(np.clip(cfg.sand_v / np.median(v[sand]), 0.8, 1.6))
+    if abs(gain - 1) < 0.02:
+        return hsv
+    v = np.clip(v.astype(np.float32) * gain, 0, 255).astype(np.uint8)
+    return cv2.merge([h, s, v])
+
+
+class TileReader:
+    def __init__(self, cfg: VisionConfig):
+        self.cfg = cfg
+
+    def read(self, tile: np.ndarray) -> TileReading:
+        cfg = self.cfg
+        n = tile.shape[0]
+        area = n * n
+        hsv = normalize_brightness(cv2.cvtColor(tile, cv2.COLOR_BGR2HSV), cfg)
+        dets: list[Detection] = []
+
+        sky_mask = in_ranges(hsv, cfg.sky_hsv)
+        sky_frac = cv2.countNonZero(sky_mask) / area
+        is_sky = sky_frac >= cfg.sky_tile_min_frac
+
+        # Below the battlements: where shells and buckets can be (clouds above
+        # are the same lavender-white as shells).
+        sky_rows = np.where((sky_mask > 0).mean(1) > 0.5)[0]
+        sand_band = np.full(sky_mask.shape, 255, np.uint8)
+        if is_sky and len(sky_rows):
+            sand_band[: sky_rows.max() - n // 30] = 0
+
+        # ---- starfish ------------------------------------------------------------
+        # A starfish is a blob of one star colour that is spiky: several deep
+        # concavities between its arms, or a very low convex-hull fill.
+        stars: list[str] = []
+        taken: list[tuple[int, int, int, int]] = []  # boxes already explained
+        min_star = cfg.min_star_area * area
+        close = n // 40
+        white = cv2.inRange(hsv, (0, 0, 205), (180, 60, 255))
+        yellow_solid = []  # convex yellow blobs: golden shell halves, not stars
+        for color, ranges in cfg.star_hsv.items():
+            for b in _blobs(in_ranges(hsv, ranges), min_star, close):
+                spiky = b.spikes >= cfg.min_star_spikes or b.solidity <= cfg.max_star_solidity
+                if not spiky:
+                    if color == "yellow":
+                        yellow_solid.append(b)
+                    continue
+                if any(_inside(b.centroid, t) for t in taken):
+                    continue  # e.g. a yellow star's orange-red centre
+                stars.append(color)
+                taken.append(b.box)
+                dets.append(Detection(f"star:{color}", b.box, round(b.solidity, 2)))
+
+        # ---- items: shells / shovels / buckets ----------------------------------
+        # All items carry a white numeral, which splits their coloured body:
+        # each item mask is joined with nearby white before finding blobs.
+        def with_digit(m):
+            return m | (white & cv2.dilate(m, _ellipse(n // 20)))
+
+        shells = shovels = buckets = 0
+        min_item = cfg.min_item_area * area
+
+        # Shovels first: the "2" on a shovel has a lavender outline that would
+        # otherwise look like a shell.
+        h_chan = hsv[:, :, 0]
+        for b in _blobs(with_digit(in_ranges(hsv, cfg.shovel_hsv)), min_star, close):
+            if b.solidity < cfg.min_shovel_solidity or any(_inside(b.centroid, t, pad=4) for t in taken):
+                continue
+            bm = b.mask > 0
+            hue = float(np.median(h_chan[bm & (white == 0)]))
+            digit = (white[bm] > 0).mean()
+            if hue < cfg.shovel_min_hue:
+                # Redder than a shovel blade: a small red starfish whose arms blurred.
+                stars.append("red")
+                taken.append(b.box)
+                dets.append(Detection("star:red", b.box, round(hue, 1)))
+            elif b.area >= cfg.min_shovel_area * area and cfg.shovel_min_white <= digit <= cfg.shovel_max_white:
+                shovels += 1
+                x, y, w, h = b.box
+                pad = int(cfg.shovel_handle_reach * n)  # the handle sticks out of the blade
+                taken.append((x - pad, y - pad, w + 2 * pad, h + 2 * pad))
+                dets.append(Detection("shovel", b.box, round(hue, 1)))
+
+        lav_raw = in_ranges(hsv, cfg.lavender_hsv)
+        lav = with_digit(lav_raw) & sand_band
+        for b in sorted(_blobs(lav, min_item, close), key=lambda b: b.box[1]):  # top first
+            if any(_inside(b.centroid, t) for t in taken) or b.solidity < cfg.min_item_solidity:
+                continue
+            # Bucket: a lavender rim on top of a pale body, so the bottom of
+            # its box has almost no lavender. A shell is lavender to the bottom.
+            x, y, w, h = b.box
+            bottom = lav_raw[y + int(h * 0.6) : y + h, x : x + w]
+            low_lav = cv2.countNonZero(bottom) / max(bottom.size, 1)
+            wide = b.aspect >= cfg.bucket_min_aspect  # the rim alone, body split off
+            kind = "bucket" if wide or low_lav < cfg.bucket_max_bottom_lavender else "shell"
+            ratio = low_lav
+            if kind == "bucket":
+                # Claim the area under the rim too: that's the bucket's body.
+                taken.append((x, y, w, int(max(h, 0.85 * w))))
+            if kind == "bucket":
+                buckets += 1
+            else:
+                shells += 1
+            taken.append(b.box)
+            dets.append(Detection(kind, b.box, round(ratio, 2)))
+
+        # Golden shell: yellow, not spiky, with a numeral that may split it in
+        # halves. Non-spiky yellow without a numeral is a small yellow star.
+        ys = np.zeros_like(sky_mask)
+        for b in yellow_solid:
+            ys |= b.mask * 255
+        for b in _blobs(with_digit(ys), min_star, n // 7):
+            if any(_inside(b.centroid, t) for t in taken):
+                continue
+            digit = (white[b.mask > 0] > 0).mean()
+            if b.area >= min_item and digit >= cfg.golden_shell_min_white:
+                shells += 1
+                label = "shell"
+            else:
+                stars.append("yellow")
+                label = "star:yellow"
+            taken.append(b.box)
+            dets.append(Detection(label, b.box, round(digit, 2)))
+
+        # ---- windows ------------------------------------------------------------
+        wmask = in_ranges(hsv, cfg.window_hsv)
+        # Drop big amber shapes (the starter tile's door) and anything under a symbol.
+        for b in _blobs(wmask, cfg.max_window_area * area):
+            wmask[b.mask > 0] = 0
+        for x, y, w, h in taken:
+            wmask[y : y + h, x : x + w] = 0
+        slots: dict[str, list[bool]] = {}
+        sw, sh = cfg.slot_w * n, cfg.slot_h * n
+        for half, ry in cfg.row_y.items():
+            row = []
+            for sx in cfg.slot_x:
+                x0, y0 = int(sx * n - sw / 2), int(ry * n - sh / 2)
+                roi = wmask[max(y0, 0) : int(y0 + sh), max(x0, 0) : int(x0 + sw)]
+                fill = cv2.countNonZero(roi) / max(roi.size, 1)
+                on = fill >= cfg.min_window_fill
+                row.append(on)
+                if on:
+                    dets.append(Detection(f"window:{half}", (x0, y0, int(sw), int(sh)), round(fill, 2)))
+            slots[half] = row
+
+        # ---- birds ----------------------------------------------------------------
+        birds = 0
+        if is_sky:
+            birds = self._birds(hsv, sky_mask, dets)
+
+        return TileReading(
+            sky=is_sky,
+            sky_frac=round(sky_frac, 3),
+            lo=sum(slots["lo"]),
+            hi=sum(slots["hi"]),
+            slots=slots,
+            stars=stars,
+            shells=shells,
+            shovels=shovels,
+            buckets=buckets,
+            birds=birds,
+            detections=dets,
+        )
+
+    def _birds(self, hsv: np.ndarray, sky_mask: np.ndarray, dets: list[Detection]) -> int:
+        """Birds and clouds are both white on the sky. Clouds are smooth,
+        convex shapes; a bird's wings make a blob with a low hull fill."""
+        cfg = self.cfg
+        n = hsv.shape[0]
+        _, s, v = cv2.split(hsv)
+        sky = sky_mask > 0
+        if not sky.any():
+            return 0
+        ms, mv = np.median(s[sky]), np.median(v[sky])
+        # Only look above the battlements: the last mostly-sky row.
+        rows = np.where(sky.mean(1) > 0.5)[0]
+        band = np.zeros(sky.shape, np.uint8)
+        if len(rows):
+            band[: max(rows.max() - n // 30, 0)] = 255
+        white = ((s < cfg.bird_rel_s * ms) & (v > cfg.bird_rel_v * mv)).astype(np.uint8) * 255 & band
+        white = cv2.morphologyEx(white, cv2.MORPH_OPEN, _ellipse(3))
+        white = cv2.morphologyEx(white, cv2.MORPH_CLOSE, _ellipse(n // 48))
+        count = 0
+        min_a, max_a = cfg.min_bird_area * n * n, cfg.max_bird_area * n * n
+        for b in _blobs(white, min_a, fill=False):
+            if b.solidity >= cfg.cloud_min_solidity:
+                continue  # a cloud
+            if b.area <= max_a:
+                count += 1
+                dets.append(Detection("bird", b.box, round(b.solidity, 2)))
+                continue
+            # Birds overlapping a cloud: open away the thin wings to recover
+            # the cloud, and count the wing-shaped leftovers.
+            body = cv2.dilate(cv2.morphologyEx(b.mask * 255, cv2.MORPH_OPEN, _ellipse(n // 10)), _ellipse(n // 40))
+            rest = cv2.morphologyEx((b.mask * 255) & ~body, cv2.MORPH_OPEN, _ellipse(3))
+            for p in _blobs(rest, cfg.min_split_bird_area * n * n, fill=False):
+                if p.solidity < cfg.cloud_min_solidity:
+                    count += 1
+                    dets.append(Detection("bird", p.box, round(p.solidity, 2)))
+        return count

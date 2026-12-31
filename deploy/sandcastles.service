@@ -1,0 +1,17 @@
+[Unit]
+Description=Sandcastles scorer web app
+After=network.target
+
+[Service]
+User=sandcastles
+WorkingDirectory=/srv/sandcastles
+ExecStart=/srv/sandcastles/.venv/bin/sandcastles-web --host 127.0.0.1 --port 8090
+Restart=on-failure
+MemoryMax=600M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
