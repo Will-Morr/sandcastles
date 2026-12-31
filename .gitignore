@@ -5,3 +5,4 @@ __pycache__/
 *_score.png
 !examples/*_score.png
 assets/scoring_card.jpg
+feedback_data/

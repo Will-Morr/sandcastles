@@ -6,6 +6,8 @@ After=network.target
 User=sandcastles
 WorkingDirectory=/srv/sandcastles
 ExecStart=/srv/sandcastles/.venv/bin/sandcastles-web --host 127.0.0.1 --port 8090
+Environment=SANDCASTLES_DATA_DIR=/var/lib/sandcastles
+StateDirectory=sandcastles
 Restart=on-failure
 MemoryMax=600M
 NoNewPrivileges=true

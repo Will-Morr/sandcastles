@@ -34,6 +34,18 @@
   .total span { color:var(--muted); }
   #review { width:100%; height:auto; border-radius:12px; display:block; background:var(--bg); }
   .row { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-top:16px; }
+  .feedback { margin-top:16px; }
+  .feedback h2 { font-size:18px; margin:0 0 4px; }
+  .feedback p { margin:0 0 12px; color:var(--muted); font-size:15px; }
+  .good { background:#d9f2dd; color:#14532d; }
+  .bad { background:#ffe6df; color:#7a2410; }
+  #badForm { display:none; margin-top:12px; }
+  #badForm label { display:block; font-size:15px; font-weight:600; margin:10px 0 4px; }
+  #badForm input, #badForm textarea { width:100%; font:inherit; padding:10px 12px; border-radius:10px;
+         border:1px solid #b9cfdd; background:#fff; color:var(--ink); }
+  #badForm textarea { min-height:70px; resize:vertical; }
+  #badForm button { margin-top:12px; }
+  #thanks { display:none; margin:0; font-weight:600; }
   #error { display:none; background:#ffe6df; color:#7a2410; border-radius:12px; padding:14px 16px; margin:0 0 16px; }
   footer { margin-top:28px; font-size:13px; color:var(--muted); text-align:center; }
   @media (prefers-reduced-motion:reduce) { .spinner { animation-duration:3s; } }
@@ -75,13 +87,29 @@
         <button class="secondary" id="again">Score another</button>
       </div>
     </div>
+    <div class="card feedback" id="feedback">
+      <h2>Was this score right?</h2>
+      <p>Upload this image as good or bad training data for future reference.</p>
+      <div class="row" id="voteButtons" style="margin-top:0">
+        <button class="good" data-vote="good">👍 Good</button>
+        <button class="bad" data-vote="bad">👎 Bad</button>
+      </div>
+      <form id="badForm">
+        <label for="correctTotal">Correct total (optional)</label>
+        <input id="correctTotal" inputmode="numeric" pattern="[0-9]*" maxlength="4" autocomplete="off">
+        <label for="note">What did it get wrong? (optional)</label>
+        <textarea id="note" maxlength="1000" placeholder="e.g. missed a bird on the top-left tile"></textarea>
+        <button type="submit" class="primary">Upload as bad</button>
+      </form>
+      <p id="thanks" role="status"></p>
+    </div>
   </section>
 
-  <footer>Photos are scored in memory and not stored. Check the picture: if a tile was misread, the total will be off.</footer>
+  <footer>Photos are scored in memory and not stored, unless you vote. A voted photo is kept as training data, with its location and camera details removed.</footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-let reviewBlob = null;
+let reviewBlob = null, photoFile = null, lastReading = null;
 
 function show(state) {
   $("pick").style.display = state === "pick" ? "" : "none";
@@ -111,12 +139,54 @@ document.querySelectorAll("[data-photo]").forEach((input) => input.addEventListe
     $("summary").textContent = `points · ${data.tiles} tiles`;
     $("review").src = data.review;
     reviewBlob = await (await fetch(data.review)).blob();
+    photoFile = file;
+    lastReading = { total: data.total, parts: data.parts, counts: data.counts, castle: data.castle };
+    resetFeedback();
     show("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
     fail("Couldn't reach the scorer. Check your connection and try again.");
   }
 }));
+
+function resetFeedback() {
+  $("voteButtons").style.display = "";
+  $("badForm").style.display = "none";
+  $("badForm").reset();
+  $("thanks").style.display = "none";
+  document.querySelectorAll("[data-vote], #badForm button").forEach((b) => b.disabled = false);
+}
+
+async function sendVote(verdict) {
+  if (!photoFile) return;
+  document.querySelectorAll("[data-vote], #badForm button").forEach((b) => b.disabled = true);
+  const body = new FormData();
+  body.append("photo", photoFile);
+  body.append("verdict", verdict);
+  body.append("reading", JSON.stringify(lastReading));
+  body.append("correct_total", $("correctTotal").value);
+  body.append("note", $("note").value);
+  let msg;
+  try {
+    const r = await fetch("api/feedback", { method: "POST", body });
+    const data = await r.json().catch(() => ({}));
+    msg = r.ok ? `Thanks! Saved as ${verdict} training data.` : (data.detail || `Upload failed (${r.status}).`);
+    if (!r.ok) document.querySelectorAll("[data-vote], #badForm button").forEach((b) => b.disabled = false);
+    else { $("voteButtons").style.display = "none"; $("badForm").style.display = "none"; }
+  } catch (e) {
+    msg = "Couldn't upload. Check your connection and try again.";
+    document.querySelectorAll("[data-vote], #badForm button").forEach((b) => b.disabled = false);
+  }
+  $("thanks").textContent = msg;
+  $("thanks").style.display = "block";
+}
+
+document.querySelectorAll("[data-vote]").forEach((b) => b.addEventListener("click", () => {
+  if (b.dataset.vote === "good") return sendVote("good");
+  $("badForm").style.display = "block";
+  $("correctTotal").focus();
+}));
+$("badForm").addEventListener("submit", (e) => { e.preventDefault(); sendVote("bad"); });
 
 $("again").addEventListener("click", () => show("pick"));
 

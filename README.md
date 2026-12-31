@@ -33,7 +33,13 @@ Live at **https://bot.willmorrison.net**. A phone-friendly page: take a photo, g
 uv run --extra web sandcastles-web          # http://localhost:8000
 ```
 
-Photos are scored in memory and never stored. One photo is scored at a time; each takes about 1 s and 200 MB.
+Photos are scored in memory and not stored, unless the user votes the result **good** or **bad**. A voted photo becomes training data: it is re-encoded (dropping EXIF and GPS data) and saved with the pipeline's reading and the user's optional correct total and note, in `$SANDCASTLES_DATA_DIR/feedback/<time>-<id>-<good|bad>/{photo.jpg,meta.json}`. On the server that is `/var/lib/sandcastles`; pull it with:
+
+```bash
+rsync -az root@host:/var/lib/sandcastles/feedback/ feedback_data/
+```
+
+Bad votes with a correct total are the ones to label and add to `tests/fixtures/`. One photo is scored at a time; each takes about 1 s and 200 MB.
 
 To deploy on a server with Python 3.12 and Caddy, run `deploy/deploy.sh root@host`. It installs the app to `/srv/sandcastles` and runs it as a systemd service on `127.0.0.1:8090`. Then point a Caddy site at it:
 

@@ -38,3 +38,29 @@ def test_no_castle():
     _, buf = cv2.imencode(".jpg", np.full((600, 800, 3), 90, np.uint8))
     r = client.post("/api/score", files={"photo": ("blank.jpg", buf.tobytes(), "image/jpeg")})
     assert r.status_code == 422
+
+
+def test_feedback_saves_photo_and_reading(tmp_path, monkeypatch):
+    import json
+
+    from sandcastles import web
+
+    monkeypatch.setattr(web, "DATA_DIR", tmp_path)
+    with open(FIX / "castle_01.jpg", "rb") as f:
+        r = client.post("/api/feedback", files={"photo": ("c.jpg", f, "image/jpeg")},
+                        data={"verdict": "bad", "reading": json.dumps({"total": 56}),
+                              "correct_total": "57", "note": "bottom row"})
+    assert r.status_code == 200
+    (d,) = (tmp_path / "feedback").iterdir()
+    assert d.name.endswith("-bad") and (d / "photo.jpg").stat().st_size > 0
+    meta = json.loads((d / "meta.json").read_text())
+    assert meta["correct_total"] == 57 and meta["reading"] == {"total": 56} and meta["note"] == "bottom row"
+
+
+def test_feedback_rejects_bad_verdict(tmp_path, monkeypatch):
+    from sandcastles import web
+
+    monkeypatch.setattr(web, "DATA_DIR", tmp_path)
+    with open(FIX / "castle_01.jpg", "rb") as f:
+        r = client.post("/api/feedback", files={"photo": ("c.jpg", f, "image/jpeg")}, data={"verdict": "meh"})
+    assert r.status_code == 400
