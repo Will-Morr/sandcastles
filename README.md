@@ -1,5 +1,5 @@
 > [!WARNING]
-> **VIBE CODE WARNING.** This project was written almost entirely by an AI coding assistant, with a human checking the results rather than every line. Its colour thresholds are tuned on just two photos. It works on those, but expect misreads on other lighting, cameras and table colours. Check the review image before trusting a score.
+> **VIBE CODE WARNING.** This project was written almost entirely by an AI coding assistant, with a human checking the results rather than every line. Its colour thresholds are tuned on just four photos. It reads three of them exactly, but expect misreads on other lighting, cameras and table colours. Check the review image before trusting a score.
 
 <img src="assets/icon.svg" width="64" height="64" alt="">
 
@@ -99,9 +99,9 @@ Every threshold is in `vision/config.py` (`VisionConfig`) and can be overridden 
 
 ## Accuracy
 
-`tests/fixtures/` holds two hand-labelled photos with 38 tiles between them. Both are read exactly, tile for tile, in `tests/test_pipeline.py`. They stay correct when rotated 90/180/270°, tilted, scaled 0.5×–1.5×, made ±15% brighter or darker, or saved as JPEG at quality 75. Heavy JPEG compression (quality 50) starts to lose the small symbols.
+`tests/fixtures/` holds four hand-labelled photos with 69 tiles between them. Two came from live "bad" votes, on a dark table in warm light. Check them all with `uv run sandcastles eval`, which lists every tile that differs from its labels. castle_01, 02 and 04 are read exactly. castle_03 still misses a small golden shell and two birds on odd-shaped sky tiles. castle_01 and 02 stay correct when rotated 90/180/270°, tilted, scaled 0.5×–1.5×, made ±15% brighter or darker, or saved as JPEG at quality 75. Heavy JPEG compression (quality 50) loses the small symbols.
 
-The colour thresholds are calibrated on these two photos and one tile set's art, so **check the review image**. If something is misread, save `--json`, fix that tile, and run `rescore`. Adding a misread photo and its labels to `tests/fixtures/` is the way to tune further.
+The colour thresholds are calibrated on these photos and one tile set's art, so **check the review image**. If something is misread, save `--json`, fix that tile, and run `rescore`. Adding a misread photo and its labels (`x.jpg` + `x.json`) to `tests/fixtures/` and running `sandcastles eval` is the way to tune further.
 
 ```bash
 uv run pytest

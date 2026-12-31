@@ -48,6 +48,13 @@ class VisionConfig:
     # ---- windows -----------------------------------------------------------
     # Windows: saturated amber (sand is the same hue but much paler).
     window_hsv: list[HSVRange] = field(default_factory=lambda: _r((12, 110, 90), (24, 255, 235)))
+    # Pale windows: the S floor drops to (sand S + window_rel_s), never below window_min_s.
+    window_rel_s: int = 32
+    window_min_s: int = 72
+    window_sand_max_s: int = 85  # pixels paler than this count as sand when measuring it
+    # Numerals in hazy photos read faintly blue: very bright pixels count as white up to this S.
+    bright_white_min_v: int = 225
+    bright_white_max_s: int = 85
     # Amber blobs bigger than this (fraction of tile) are not windows (starter door).
     max_window_area: float = 0.06
     # Window slot centres (x) and row centres (y), as fractions of the upright

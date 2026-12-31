@@ -9,7 +9,13 @@ from sandcastles.cli import main
 from sandcastles.pipeline import CastleReader
 
 FIX = Path(__file__).parent / "fixtures"
-CASES = ["castle_01", "castle_02"]
+CASES = [
+    "castle_01",
+    "castle_02",
+    # Live "bad" vote: 3 known misses (golden shell, 2 birds on sloped sky tiles).
+    pytest.param("castle_03", marks=pytest.mark.xfail(reason="golden shell + 2 birds missed", strict=True)),
+    "castle_04",  # live "bad" vote: pale windows, bluish numerals; fixed
+]
 FIELDS = ["sky", "lo", "hi", "stars", "shells", "shovels", "buckets", "birds"]
 
 

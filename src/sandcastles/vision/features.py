@@ -151,7 +151,9 @@ class TileReader:
         taken: list[tuple[int, int, int, int]] = []  # boxes already explained
         min_star = cfg.min_star_area * area
         close = n // 40
-        white = cv2.inRange(hsv, (0, 0, 205), (180, 60, 255))
+        # Numerals: white, or very bright and faintly blue (hazy photos tint them).
+        white = cv2.inRange(hsv, (0, 0, 205), (180, 60, 255)) | cv2.inRange(
+            hsv, (0, 0, cfg.bright_white_min_v), (180, cfg.bright_white_max_s, 255))
         yellow_solid = []  # convex yellow blobs: golden shell halves, not stars
         for color, ranges in cfg.star_hsv.items():
             for b in _blobs(in_ranges(hsv, ranges), min_star, close):
@@ -192,8 +194,10 @@ class TileReader:
             elif b.area >= cfg.min_shovel_area * area and cfg.shovel_min_white <= digit <= cfg.shovel_max_white:
                 shovels += 1
                 x, y, w, h = b.box
-                pad = int(cfg.shovel_handle_reach * n)  # the handle sticks out of the blade
-                taken.append((x - pad, y - pad, w + 2 * pad, h + 2 * pad))
+                # The handle runs up and to the right of the blade (same print on every
+                # tile): claim that way only, so windows left of or below the blade survive.
+                pad = int(cfg.shovel_handle_reach * n)
+                taken.append((x, y - pad, w + pad, h + pad))
                 dets.append(Detection("shovel", b.box, round(hue, 1)))
 
         lav_raw = in_ranges(hsv, cfg.lavender_hsv)
@@ -238,7 +242,7 @@ class TileReader:
             dets.append(Detection(label, b.box, round(digit, 2)))
 
         # ---- windows ------------------------------------------------------------
-        wmask = in_ranges(hsv, cfg.window_hsv)
+        wmask = in_ranges(hsv, self._window_ranges(hsv))
         # Drop big amber shapes (the starter tile's door) and anything under a symbol.
         for b in _blobs(wmask, cfg.max_window_area * area):
             wmask[b.mask > 0] = 0
@@ -276,6 +280,18 @@ class TileReader:
             birds=birds,
             detections=dets,
         )
+
+    def _window_ranges(self, hsv: np.ndarray) -> list:
+        """Window colour ranges with the saturation floor set relative to this
+        tile's sand: some prints and cameras give paler windows (S ~100, not
+        ~150), but they still stand well clear of the sand around them."""
+        cfg = self.cfg
+        h, s, v = cv2.split(hsv)
+        sand = (h >= 12) & (h <= 26) & (s < cfg.window_sand_max_s) & (v > 90)
+        if sand.sum() < 0.1 * sand.size:
+            return cfg.window_hsv
+        floor = int(np.clip(np.median(s[sand]) + cfg.window_rel_s, cfg.window_min_s, cfg.window_hsv[0][0][1]))
+        return [((lo[0], min(lo[1], floor), lo[2]), hi) for lo, hi in cfg.window_hsv]
 
     def _birds(self, hsv: np.ndarray, sky_mask: np.ndarray, dets: list[Detection]) -> int:
         """Birds and clouds are both white on the sky. Clouds are smooth,

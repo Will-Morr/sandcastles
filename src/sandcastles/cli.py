@@ -73,6 +73,54 @@ def _cmd_tiles(a) -> int:
     return 0
 
 
+FIELDS = ["sky", "lo", "hi", "stars", "shells", "shovels", "buckets", "birds"]
+
+
+def compare(got: Castle, want: Castle) -> list[str]:
+    """Per-tile differences between a read castle and hand labels."""
+    g = {(r, c): t for r, c, t in got.tiles()}
+    w = {(r, c): t for r, c, t in want.tiles()}
+    errs = [f"{rc}: tile read but not labelled" for rc in sorted(g.keys() - w.keys())]
+    errs += [f"{rc}: labelled tile not found" for rc in sorted(w.keys() - g.keys())]
+    for rc in sorted(g.keys() & w.keys()):
+        for f in FIELDS:
+            a, b = getattr(g[rc], f), getattr(w[rc], f)
+            if f == "stars":
+                a, b = sorted(a), sorted(b)
+            if a != b:
+                errs.append(f"{rc} {f}: read {a}, expected {b}")
+    return errs
+
+
+def _cmd_eval(a) -> int:
+    """Score every labelled photo (x.jpg + x.json) in a folder against its labels."""
+    from .pipeline import CastleReader
+    from .vision.config import VisionConfig
+
+    reader = CastleReader(VisionConfig.from_json(a.config) if a.config else None)
+    bad = 0
+    for label in sorted(Path(a.folder).glob("*.json")):
+        photo = next((p for ext in (".jpg", ".jpeg", ".png") if (p := label.with_suffix(ext)).exists()), None)
+        if photo is None:
+            continue
+        want = Castle.load(label)
+        try:
+            res = reader.read(photo)
+        except Exception as e:  # noqa: BLE001 - report and keep going
+            print(f"{label.stem}: ERROR {e}")
+            bad += 1
+            continue
+        errs = compare(res.castle, want)
+        exp = score(want).total
+        ok = not errs and res.score.total == exp
+        bad += not ok
+        print(f"{label.stem}: {'ok ' if ok else 'BAD'} read {res.score.total}, expected {exp}, {len(errs)} tile errors")
+        for e in errs:
+            print(f"    {e}")
+    print(f"{bad} photo(s) wrong")
+    return 1 if bad else 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sandcastles", description="Score a Sandcastles castle from a photo.")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -93,6 +141,11 @@ def main(argv: list[str] | None = None) -> int:
     t.add_argument("photo")
     t.add_argument("-o", "--out", default="tiles")
     t.set_defaults(fn=_cmd_tiles)
+
+    e = sub.add_parser("eval", help="check every labelled photo in a folder (x.jpg + x.json)")
+    e.add_argument("folder", nargs="?", default="tests/fixtures")
+    e.add_argument("--config", help="JSON file overriding VisionConfig values")
+    e.set_defaults(fn=_cmd_eval)
 
     a = p.parse_args(argv)
     return a.fn(a)

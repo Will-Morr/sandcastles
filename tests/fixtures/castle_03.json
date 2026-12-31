@@ -1,0 +1,123 @@
+{
+ "note": "Hand-labelled ground truth for castle_03.jpg (live 'bad' vote 20261231-234901; photo rotated: castle up = photo right; dark wood table, warm light). Sky tiles are given where they settled.",
+ "tiles": [
+  {
+   "row": 0,
+   "col": 0,
+   "lo": 4,
+   "hi": 4,
+   "shells": 1
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "lo": 1,
+   "hi": 2,
+   "buckets": 1
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "lo": 2,
+   "hi": 2,
+   "starter": true
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "lo": 2,
+   "hi": 2
+  },
+  {
+   "row": 0,
+   "col": 4,
+   "lo": 3,
+   "hi": 3
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "lo": 2,
+   "hi": 4
+  },
+  {
+   "row": 1,
+   "col": 1,
+   "lo": 3,
+   "hi": 2,
+   "stars": [
+    "blue"
+   ]
+  },
+  {
+   "row": 1,
+   "col": 2,
+   "lo": 2,
+   "hi": 4,
+   "stars": [
+    "green"
+   ]
+  },
+  {
+   "row": 1,
+   "col": 3,
+   "lo": 3,
+   "hi": 2,
+   "stars": [
+    "yellow"
+   ]
+  },
+  {
+   "row": 1,
+   "col": 4,
+   "lo": 2,
+   "hi": 2
+  },
+  {
+   "row": 2,
+   "col": 0,
+   "lo": 2,
+   "hi": 3,
+   "shovels": 1
+  },
+  {
+   "row": 2,
+   "col": 1,
+   "lo": 3,
+   "hi": 4,
+   "shells": 1
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "sky": true,
+   "stars": [
+    "green",
+    "red"
+   ],
+   "birds": 1
+  },
+  {
+   "row": 2,
+   "col": 3,
+   "sky": true,
+   "stars": [
+    "green"
+   ],
+   "birds": 1
+  },
+  {
+   "row": 2,
+   "col": 4,
+   "lo": 3,
+   "hi": 3
+  },
+  {
+   "row": 3,
+   "col": 4,
+   "sky": true,
+   "lo": 2,
+   "birds": 2
+  }
+ ]
+}
