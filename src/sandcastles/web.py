@@ -210,7 +210,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--port", type=int, default=8000)
     a = p.parse_args(argv)
-    uvicorn.run(app, host=a.host, port=a.port, proxy_headers=True, workers=1)
+    # No access log: it would record visitor IP addresses, which we promise not to keep.
+    uvicorn.run(app, host=a.host, port=a.port, proxy_headers=True, workers=1, access_log=False)
 
 
 if __name__ == "__main__":
