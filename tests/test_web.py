@@ -40,21 +40,74 @@ def test_no_castle():
     assert r.status_code == 422
 
 
-def test_feedback_saves_photo_and_reading(tmp_path, monkeypatch):
+def test_feedback_saves_photo_reading_and_provenance(tmp_path, monkeypatch):
+    import hashlib
     import json
 
     from sandcastles import web
 
     monkeypatch.setattr(web, "DATA_DIR", tmp_path)
-    with open(FIX / "castle_01.jpg", "rb") as f:
-        r = client.post("/api/feedback", files={"photo": ("c.jpg", f, "image/jpeg")},
-                        data={"verdict": "bad", "reading": json.dumps({"total": 56}),
-                              "correct_total": "57", "note": "bottom row"})
+    raw = (FIX / "castle_01.jpg").read_bytes()
+    r = client.post("/api/feedback", files={"photo": ("IMG_1.JPG", raw, "image/jpeg")},
+                    data={"verdict": "bad", "reading": json.dumps({"total": 56, "build": "abc1234"}),
+                          "correct_total": "57", "note": "bottom row"},
+                    headers={"user-agent": "test-agent"})
     assert r.status_code == 200
     (d,) = (tmp_path / "feedback").iterdir()
-    assert d.name.endswith("-bad") and (d / "photo.jpg").stat().st_size > 0
-    meta = json.loads((d / "meta.json").read_text())
-    assert meta["correct_total"] == 57 and meta["reading"] == {"total": 56} and meta["note"] == "bottom row"
+    assert d.name.endswith("-bad")
+    assert (d / "photo.jpg").stat().st_size > 0 and (d / "review.jpg").stat().st_size > 0
+    m = json.loads((d / "meta.json").read_text())
+    assert m["schema"] == web.META_SCHEMA
+    assert (m["verdict"], m["correct_total"], m["note"], m["scored_total"]) == ("bad", 57, "bottom row", 56)
+    assert m["build"]["commit"] and len(m["build"]["commit"]) == 40  # this checkout's commit
+    assert m["runtime"]["opencv"] and m["runtime"]["python"]
+    assert m["config"]["work_size"] == 2400 and len(m["config_hash"]) == 12
+    assert m["photo"]["upload_sha256"] == hashlib.sha256(raw).hexdigest()
+    assert m["photo"]["extension"] == ".jpg" and m["photo"]["upload_bytes"] == len(raw)
+    assert m["result"]["total"] == 56 and len(m["result"]["tiles"]) == 16
+    assert m["result"]["tiles"][0]["detections"] and m["result"]["window_rows"]
+    assert m["client"] == {"user_agent": "test-agent", "reading": {"total": 56, "build": "abc1234"},
+                           "build": "abc1234", "matches_server": True}
+    assert m["error"] is None and m["processing_ms"] > 0
+
+
+def test_feedback_keeps_unreadable_photos(tmp_path, monkeypatch):
+    import json
+
+    import cv2
+    import numpy as np
+
+    from sandcastles import web
+
+    monkeypatch.setattr(web, "DATA_DIR", tmp_path)
+    _, buf = cv2.imencode(".jpg", np.full((600, 800, 3), 90, np.uint8))
+    r = client.post("/api/feedback", files={"photo": ("b.jpg", buf.tobytes(), "image/jpeg")}, data={"verdict": "bad"})
+    assert r.status_code == 200
+    (d,) = (tmp_path / "feedback").iterdir()
+    m = json.loads((d / "meta.json").read_text())
+    assert m["result"] is None and m["error"] and not (d / "review.jpg").exists()
+
+
+def test_build_file_overrides_git(tmp_path, monkeypatch):
+    import json
+
+    from sandcastles import buildinfo
+
+    f = tmp_path / "build.json"
+    f.write_text(json.dumps({"commit": "f" * 40, "dirty": True, "deployed_at": "2026-12-31T00:00:00Z"}))
+    monkeypatch.setenv("SANDCASTLES_BUILD_FILE", str(f))
+    buildinfo.build_info.cache_clear()
+    try:
+        b = buildinfo.build_info()
+        assert b["source"] == "build-file" and b["commit_short"] == "fffffff-dirty"
+    finally:
+        buildinfo.build_info.cache_clear()
+
+
+def test_score_and_health_report_build():
+    with open(FIX / "castle_02.jpg", "rb") as f:
+        d = client.post("/api/score", files={"photo": ("c.jpg", f, "image/jpeg")}).json()
+    assert d["build"] and d["build"][:7] == client.get("/healthz").json()["commit"][:7]
 
 
 def test_feedback_rejects_bad_verdict(tmp_path, monkeypatch):

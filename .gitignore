@@ -6,3 +6,4 @@ __pycache__/
 !examples/*_score.png
 assets/scoring_card.jpg
 feedback_data/
+build.json

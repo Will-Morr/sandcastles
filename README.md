@@ -33,13 +33,27 @@ Live at **https://bot.willmorrison.net**. A phone-friendly page: take a photo, g
 uv run --extra web sandcastles-web          # http://localhost:8000
 ```
 
-Photos are scored in memory and not stored, unless the user votes the result **good** or **bad**. A voted photo becomes training data: it is re-encoded (dropping EXIF and GPS data) and saved with the pipeline's reading and the user's optional correct total and note, in `$SANDCASTLES_DATA_DIR/feedback/<time>-<id>-<good|bad>/{photo.jpg,meta.json}`. On the server that is `/var/lib/sandcastles`; pull it with:
+Photos are scored in memory and not stored, unless the user votes the result **good** or **bad**. Each vote saves a folder in `$SANDCASTLES_DATA_DIR/feedback/<time>-<id>-<good|bad>/`:
+
+| File | Contents |
+|---|---|
+| `photo.jpg` | the upload, re-encoded (rotation applied; EXIF, GPS and camera data dropped) |
+| `review.jpg` | the review image the server produced for it |
+| `meta.json` | everything needed to reproduce and judge the result (below) |
+
+`meta.json` holds:
+- **The vote:** `verdict`, the user's optional `correct_total` and `note`, and `scored_total`.
+- **Provenance:** `build` (git commit, dirty flag, commit time, branch, deploy time), `runtime` (Python, OpenCV, NumPy and Pillow versions), and the full vision `config` plus its `config_hash`.
+- **The result:** the server re-reads the photo when the vote arrives, so `result` always matches this photo and this commit. It has the score breakdown, window rows, starfish pairs, and per tile its position, corners, reading and every detection box. If the photo couldn't be read, `error` explains why, and the photo is still kept.
+- **The photo and client:** `photo` (upload size, SHA-256 hash, size in pixels, file type) and `client` (browser user agent, the reading the browser saw and which build produced it, and whether that matches the server's). IP addresses are not stored.
+
+`deploy/deploy.sh` writes the commit into `build.json` on the server, so `/healthz` and every vote show what's deployed. On the server the data lives in `/var/lib/sandcastles`; pull it with:
 
 ```bash
 rsync -az root@host:/var/lib/sandcastles/feedback/ feedback_data/
 ```
 
-Bad votes with a correct total are the ones to label and add to `tests/fixtures/`. One photo is scored at a time; each takes about 1 s and 200 MB.
+Bad votes with a correct total are the ones to label and add to `tests/fixtures/`. One photo is scored at a time; each takes about 0.3 s on a laptop (0.65 s on a 1-CPU server) and under 200 MB.
 
 To deploy on a server with Python 3.12 and Caddy, run `deploy/deploy.sh root@host`. It installs the app to `/srv/sandcastles` and runs it as a systemd service on `127.0.0.1:8090`. Then point a Caddy site at it:
 

@@ -43,6 +43,45 @@ class PipelineResult:
     up: tuple[int, int]
     info: dict = field(default_factory=dict)
 
+    def to_dict(self) -> dict:
+        """Everything the pipeline decided, JSON-ready: score breakdown, castle,
+        and per tile its position, corners, reading and detection boxes."""
+        s = self.score
+        return _plain({
+            "total": s.total,
+            "parts": s.parts,
+            "counts": s.counts,
+            "window_rows": [{"row": w.row, "half": w.half, "count": w.count, "points": w.points} for w in s.window_rows],
+            "star_pairs": [{"color": p.color, "a": p.a, "b": p.b} for p in s.star_pairs],
+            "castle": self.castle.to_dict(),
+            "up": self.up,
+            "work_size": self.image.shape[:2][::-1],  # (w, h) the quads refer to
+            "info": self.info,
+            "tiles": [{
+                "row": c.row, "col": c.col, "lattice": c.lattice,
+                "quad": np.round(c.quad, 1).tolist(),
+                "sky": c.reading.sky, "sky_frac": round(float(c.reading.sky_frac), 3),
+                "lo": c.reading.lo, "hi": c.reading.hi, "slots": c.reading.slots,
+                "stars": c.reading.stars, "shells": c.reading.shells, "shovels": c.reading.shovels,
+                "buckets": c.reading.buckets, "birds": c.reading.birds,
+                "detections": [{"label": d.label, "box": d.box, "score": round(float(d.score), 3)}
+                               for d in c.reading.detections],
+            } for c in self.cells],
+        })
+
+
+def _plain(x):
+    """Numpy scalars/arrays and tuples -> plain JSON types."""
+    if isinstance(x, dict):
+        return {str(k): _plain(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_plain(v) for v in x]
+    if isinstance(x, np.ndarray):
+        return x.tolist()
+    if isinstance(x, np.generic):
+        return x.item()
+    return x
+
 
 def load_image(image) -> np.ndarray:
     if isinstance(image, (str, Path)):

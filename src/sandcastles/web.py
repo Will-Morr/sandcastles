@@ -3,19 +3,24 @@
 Run locally with ``uv run --extra web sandcastles-web`` (port 8000), or behind a
 reverse proxy with ``sandcastles-web --host 127.0.0.1 --port 8090``.
 Photos are processed in memory and not stored, unless the user votes the result
-good or bad: then the photo (re-encoded, so EXIF and GPS data are dropped) and the
-reading are saved under ``$SANDCASTLES_DATA_DIR/feedback`` as training data.
+good or bad: then the photo (re-encoded, so EXIF and GPS data are dropped), the
+review image and a ``meta.json`` (verdict, the full reading, the code's git
+commit, config and library versions) are saved under
+``$SANDCASTLES_DATA_DIR/feedback/<id>/`` as training data.
 """
 
 from __future__ import annotations
 
 import argparse
 import base64
+import hashlib
 import io
 import json
 import os
 import secrets
 import threading
+import time
+from dataclasses import asdict
 from datetime import UTC, datetime
 from importlib.resources import files
 from pathlib import Path
@@ -23,37 +28,52 @@ from typing import Annotated
 
 import cv2
 import numpy as np
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile
+from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 
-from .pipeline import CastleReader
+from .buildinfo import build_info, runtime_info
+from .pipeline import CastleReader, PipelineResult
 from .report import review_image
 
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_FEEDBACK = 5000  # stop accepting votes past this many saved examples
+META_SCHEMA = 2  # bump when meta.json changes shape
 DATA_DIR = Path(os.environ.get("SANDCASTLES_DATA_DIR", "feedback_data"))
+NO_CASTLE = ("I couldn't find a castle in that photo. Shoot from above, fill the frame, "
+             "and keep the whole castle in view.")
 _reader = CastleReader()
 _lock = threading.Lock()  # one CV job at a time: keeps memory flat on a small server
 
 app = FastAPI(title="Sandcastles scorer", docs_url=None, redoc_url=None, openapi_url=None)
 
 
-def _score_bytes(data: bytes) -> dict:
+def _decode(data: bytes) -> np.ndarray:
     img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)  # applies EXIF rotation
     if img is None:
         raise HTTPException(400, "That file isn't a photo I can read. Try a JPEG or PNG.")
+    return img
+
+
+def _run(img: np.ndarray) -> tuple[PipelineResult, bytes, float]:
+    """Read the castle and render the review image. Raises ValueError and
+    friends when no castle is found."""
     with _lock:
-        try:
-            res = _reader.read(img)
-        except Exception as e:  # lattice fit fails when no castle is visible
-            raise HTTPException(
-                422, "I couldn't find a castle in that photo. Shoot from above, fill the frame, "
-                "and keep the whole castle in view.") from e
+        t = time.perf_counter()
+        res = _reader.read(img)
         out = io.BytesIO()
         # JPEG with full-resolution colour: ~10 ms and ~1/3 the size of an optimised PNG,
         # text stays crisp, and every app the image gets shared to can open it.
         review_image(res).save(out, "JPEG", quality=90, subsampling=0)
+        return res, out.getvalue(), (time.perf_counter() - t) * 1000
+
+
+def _score_bytes(data: bytes) -> dict:
+    img = _decode(data)
+    try:
+        res, review, _ = _run(img)
+    except Exception as e:  # lattice fit fails when no castle is visible
+        raise HTTPException(422, NO_CASTLE) from e
     s = res.score
     return {
         "total": s.total,
@@ -62,7 +82,8 @@ def _score_bytes(data: bytes) -> dict:
         "pairs": len(s.star_pairs),
         "tiles": res.info.get("tiles_found"),
         "castle": res.castle.to_dict(),
-        "review": "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode(),
+        "build": build_info().get("commit_short"),
+        "review": "data:image/jpeg;base64," + base64.b64encode(review).decode(),
     }
 
 
@@ -71,37 +92,82 @@ def index() -> str:
     return files("sandcastles").joinpath("static/index.html").read_text()
 
 
-def _save_feedback(data: bytes, verdict: str, reading: str, correct_total: str, note: str) -> str:
-    img = cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-    if img is None:
-        raise HTTPException(400, "That file isn't a photo I can read.")
+def _config_snapshot() -> tuple[dict, str]:
+    cfg = asdict(_reader.cfg)
+    blob = json.dumps(cfg, sort_keys=True).encode()
+    return cfg, hashlib.sha256(blob).hexdigest()[:12]
+
+
+def _save_feedback(data: bytes, verdict: str, reading: str, correct_total: str, note: str,
+                   client: dict, photo_info: dict) -> str:
+    img = _decode(data)
     try:
-        reading_obj = json.loads(reading) if reading else None
+        client_reading = json.loads(reading) if reading else None
     except json.JSONDecodeError:
-        reading_obj = None
-    total = correct_total.strip()
+        client_reading = None
     out_dir = DATA_DIR / "feedback"
     out_dir.mkdir(parents=True, exist_ok=True)
     if sum(1 for _ in out_dir.iterdir()) >= MAX_FEEDBACK:
         raise HTTPException(507, "Thanks, but the training set is full for now.")
-    fid = f"{datetime.now(UTC):%Y%m%d-%H%M%S}-{secrets.token_hex(3)}-{verdict}"
+
+    # Re-read the photo here so the saved result is tied to exactly this photo and
+    # this commit, not just whatever the browser sent back.
+    result = review = error = None
+    ms = None
+    try:
+        res, review, ms = _run(img)
+        result = res.to_dict()
+    except Exception as e:  # noqa: BLE001 - a photo the pipeline can't read is still useful data
+        error = f"{type(e).__name__}: {e}"
+
+    now = datetime.now(UTC)
+    fid = f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}-{verdict}"
     d = out_dir / fid
     d.mkdir()
     _, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 95])  # drops EXIF/GPS
     (d / "photo.jpg").write_bytes(jpg.tobytes())
-    (d / "meta.json").write_text(json.dumps({
+    if review:
+        (d / "review.jpg").write_bytes(review)
+
+    total = correct_total.strip()
+    cfg, cfg_hash = _config_snapshot()
+    meta = {
+        "schema": META_SCHEMA,
         "id": fid,
+        "received": now.isoformat(timespec="seconds"),
         "verdict": verdict,
-        "received": datetime.now(UTC).isoformat(timespec="seconds"),
         "correct_total": int(total) if total.isdigit() else None,
         "note": note.strip()[:1000],
-        "reading": reading_obj,
-    }, indent=1))
+        "scored_total": result["total"] if result else None,
+        "build": build_info(),
+        "runtime": runtime_info(),
+        "config_hash": cfg_hash,
+        "config": cfg,
+        "photo": {
+            **photo_info,
+            "upload_bytes": len(data),
+            "upload_sha256": hashlib.sha256(data).hexdigest(),
+            "width": img.shape[1],
+            "height": img.shape[0],
+            "stored": "photo.jpg (re-encoded JPEG q95, EXIF rotation applied, metadata dropped)",
+        },
+        "processing_ms": round(ms) if ms is not None else None,
+        "error": error,
+        "result": result,
+        "client": {
+            **client,
+            "reading": client_reading,
+            "build": (client_reading or {}).get("build"),
+            "matches_server": bool(result and client_reading and client_reading.get("total") == result["total"]),
+        },
+    }
+    (d / "meta.json").write_text(json.dumps(meta, indent=1))
     return fid
 
 
 @app.post("/api/feedback")
 async def api_feedback(
+    request: Request,
     photo: Annotated[UploadFile, File()],
     verdict: Annotated[str, Form()],
     reading: Annotated[str, Form(max_length=100_000)] = "",
@@ -113,13 +179,20 @@ async def api_feedback(
     data = await photo.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "That photo is too big (25 MB max).")
-    fid = await run_in_threadpool(_save_feedback, data, verdict, reading, correct_total, note)
+    # No IP address or cookies: just enough to debug browser and camera quirks.
+    client = {"user_agent": request.headers.get("user-agent", "")[:300]}
+    photo_info = {
+        "content_type": photo.content_type,
+        "extension": Path(photo.filename or "").suffix.lower()[:10] or None,
+    }
+    fid = await run_in_threadpool(_save_feedback, data, verdict, reading, correct_total, note, client, photo_info)
     return {"ok": True, "id": fid}
 
 
 @app.get("/healthz")
 def healthz() -> dict:
-    return {"ok": True}
+    b = build_info()
+    return {"ok": True, "commit": b.get("commit_short"), "deployed_at": b.get("deployed_at")}
 
 
 @app.post("/api/score")
