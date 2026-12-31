@@ -23,7 +23,7 @@ def test_score_photo(name, total):
     assert r.status_code == 200
     d = r.json()
     assert d["total"] == total
-    assert d["review"].startswith("data:image/png;base64,")
+    assert d["review"].startswith("data:image/jpeg;base64,")
 
 
 def test_rejects_non_image():

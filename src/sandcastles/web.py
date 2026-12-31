@@ -50,8 +50,10 @@ def _score_bytes(data: bytes) -> dict:
             raise HTTPException(
                 422, "I couldn't find a castle in that photo. Shoot from above, fill the frame, "
                 "and keep the whole castle in view.") from e
-        png = io.BytesIO()
-        review_image(res).save(png, "PNG", optimize=True)
+        out = io.BytesIO()
+        # JPEG with full-resolution colour: ~10 ms and ~1/3 the size of an optimised PNG,
+        # text stays crisp, and every app the image gets shared to can open it.
+        review_image(res).save(out, "JPEG", quality=90, subsampling=0)
     s = res.score
     return {
         "total": s.total,
@@ -60,7 +62,7 @@ def _score_bytes(data: bytes) -> dict:
         "pairs": len(s.star_pairs),
         "tiles": res.info.get("tiles_found"),
         "castle": res.castle.to_dict(),
-        "review": "data:image/png;base64," + base64.b64encode(png.getvalue()).decode(),
+        "review": "data:image/jpeg;base64," + base64.b64encode(out.getvalue()).decode(),
     }
 
 

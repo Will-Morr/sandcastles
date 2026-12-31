@@ -109,6 +109,27 @@ def fit_lattice(blobs: list[Blob]) -> Lattice:
     return Lattice(H, (int(u.min()), int(u.max())), (int(v.min()), int(v.max())), side)
 
 
+def _poly_counts(mask: np.ndarray, pts: np.ndarray, thickness: int = 0) -> tuple[int, int]:
+    """(pixels in the drawn polygon, of those how many are set in mask).
+    Filled when thickness is 0, else a closed outline. Draws only inside the
+    polygon's bounding box, which gives the same pixels as drawing on a
+    full-size canvas at a fraction of the cost."""
+    pad = thickness // 2 + 2
+    h, w = mask.shape[:2]
+    x0, y0 = np.maximum(pts.min(0) - pad, 0)
+    x1, y1 = np.minimum(pts.max(0) + pad + 1, (w, h))
+    if x1 <= x0 or y1 <= y0:
+        return 0, 0
+    roi = mask[y0:y1, x0:x1]
+    m = np.zeros_like(roi)
+    local = pts - (x0, y0)
+    if thickness:
+        cv2.polylines(m, [local], True, 255, thickness)
+    else:
+        cv2.fillConvexPoly(m, local, 255)
+    return cv2.countNonZero(m), cv2.countNonZero(roi & m)
+
+
 def occupied_cells(mask: np.ndarray, lat: Lattice, cfg: VisionConfig) -> list[tuple[int, int]]:
     """Cells (u, v) that are mostly tile in each of their four quadrants.
     Searches one cell beyond the clean tiles so odd-shaped tiles (the
@@ -123,10 +144,8 @@ def occupied_cells(mask: np.ndarray, lat: Lattice, cfg: VisionConfig) -> list[tu
                     d = 0.18
                     q = lat.to_image([(u + du - d, v + dv - d), (u + du + d, v + dv - d),
                                       (u + du + d, v + dv + d), (u + du - d, v + dv + d)])
-                    m = np.zeros_like(mask)
-                    cv2.fillConvexPoly(m, q.astype(np.int32), 255)
-                    area = cv2.countNonZero(m)
-                    fills.append(cv2.countNonZero(mask & m) / area if area else 0.0)
+                    area, hit = _poly_counts(mask, q.astype(np.int32))
+                    fills.append(hit / area if area else 0.0)
             if min(fills) >= cfg.min_cell_fill:
                 cells.append((u, v))
     return cells
@@ -163,9 +182,8 @@ def _snap(quad: np.ndarray, mask: np.ndarray, reach: float = 0.12, steps: int = 
     for dx in np.linspace(-reach, reach, steps):
         for dy in np.linspace(-reach, reach, steps):
             q = quad + ex * 2 * dx + ey * 2 * dy
-            m = np.zeros_like(mask)
-            cv2.polylines(m, [q.astype(np.int32)], True, 255, max(3, int(side * 0.03)))
-            s = cv2.countNonZero(edge & m) / max(cv2.countNonZero(m), 1)
+            area, hit = _poly_counts(edge, q.astype(np.int32), thickness=max(3, int(side * 0.03)))
+            s = hit / max(area, 1)
             if s > best:
                 best, best_q = s, q.astype(np.float32)
     return best_q

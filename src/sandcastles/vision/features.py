@@ -67,6 +67,8 @@ def fill_holes(mask: np.ndarray) -> np.ndarray:
 
 
 def _blobs(mask: np.ndarray, min_area: float, close: int = 0, fill: bool = True) -> list[_Blob]:
+    if not cv2.countNonZero(mask):
+        return []  # common (no red stars, no shovel...): skip the morphology
     if close:
         mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, _ellipse(close))
     if fill:

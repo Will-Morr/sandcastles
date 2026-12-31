@@ -192,7 +192,7 @@ $("again").addEventListener("click", () => show("pick"));
 
 $("share").addEventListener("click", async () => {
   if (!reviewBlob) return;
-  const file = new File([reviewBlob], "sandcastles-score.png", { type: "image/png" });
+  const file = new File([reviewBlob], "sandcastles-score.jpg", { type: "image/jpeg" });
   const text = `Our castle scored ${$("total").textContent} in Sandcastles`;
   if (navigator.canShare && navigator.canShare({ files: [file] })) {
     try { await navigator.share({ files: [file], text }); } catch (e) { /* cancelled */ }
