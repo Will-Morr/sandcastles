@@ -139,7 +139,7 @@ def test_steps_show_each_stage():
     assert r.status_code == 200
     d = r.json()
     assert d["total"] == 50
-    assert [s["key"] for s in d["steps"]] == ["mask", "grid", "cells", "upright", "features", "windows", "detections"]
+    assert [s["key"] for s in d["steps"]] == ["mask", "grid", "cells", "upright", "features", "windows", "detections", "identify"]
     assert all(s["image"].startswith("data:image/jpeg;base64,") and s["title"] and s["caption"] for s in d["steps"])
 
 
@@ -147,7 +147,21 @@ def test_debug_read_matches_plain_read():
     from sandcastles.pipeline import CastleReader
 
     r = CastleReader()
-    assert r.read(str(FIX / "castle_01.jpg"), debug=True).to_dict() == r.read(str(FIX / "castle_01.jpg")).to_dict()
+    a, b = (r.read(str(FIX / "castle_01.jpg"), debug=d).to_dict() for d in (True, False))
+    for x in (a, b):
+        assert x["info"].pop("timing_ms")["total"] > 0  # wall-clock: differs run to run
+    assert a == b
+
+
+def test_tiles_explain_their_identification():
+    from sandcastles.pipeline import CastleReader
+
+    d = CastleReader().read(str(FIX / "castle_06.jpg")).to_dict()
+    whys = {(t["row"], t["col"]): t["why"] for t in d["tiles"]}
+    assert whys[(0, 2)] == "starter"
+    assert whys[(0, 1)] == "look overruled number"  # a clear "88" that is really 83
+    assert sum(d["info"]["identified"].values()) == len(d["tiles"])
+    assert all(t["vision"] is not None for t in d["tiles"])
 
 
 def test_score_saves_upload_with_anonymous_visitor(tmp_path):

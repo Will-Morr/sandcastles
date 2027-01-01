@@ -92,8 +92,29 @@ Under the score, **Show computer vision steps** opens a panel with an image for 
 5. colour features
 6. window slots
 7. final reading
+8. tile identification: each tile's printed number as read, its closest known look, the rule that decided it (border colour), and where the colour reading disagrees with the table
 
 It posts the photo again to `/api/steps`, which runs `CastleReader.read(img, debug=True)` and renders `sandcastles.debug.steps`. Use it to see which stage went wrong on a bad read.
+
+### Debug logging
+
+Every tile records `why` it was identified (or not), alongside `number_read`, `number_dist`, `look`, `tile_id` and `source`. The possible values:
+- `number+look`, `clear number`, `look overruled number`;
+- `look, no number`, `look, weak number`;
+- `duplicate number`, `unidentified`, `starter`.
+
+Each tile also records the vision's own reading (`vision`), and `disagree` lists where that differs from the table, e.g. `lo 3>4`. Disagreements point to a wrong identification or a vision bug. `info` adds per-stage `timing_ms`, counts of each `why`, `from_table` and `vision_disagrees`. All of this is saved in every upload's and vote's `meta.json`.
+
+The same shows up in logs (logger `sandcastles.pipeline`):
+- `sandcastles -v score x.jpg` logs one line per photo, with timings and identification counts.
+- `-vv` adds one line per tile:
+
+  ```
+  r0c1  #83 look overruled number number 88 d2.09  look 83 s1.00 m0.22    table
+  r2c2  #13 number+look           number 13 d2.73  look 13 s1.00 m0.47    table  vision differs: stars yellow>none, buckets 0>1
+  ```
+- `sandcastles eval` prints that line under every wrong tile.
+- The server logs one line per photo and vote to journald (`journalctl -u sandcastles`), without IPs. Set `SANDCASTLES_LOG_LEVEL=DEBUG` in the service to get the per-tile lines too.
 
 ## Known tiles
 

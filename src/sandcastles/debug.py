@@ -196,6 +196,41 @@ def _step_detections(res: PipelineResult) -> np.ndarray:
     return contact_sheet(res)
 
 
+WHY_COLORS = {  # BGR border colour per identification reason (pipeline.WHY_*)
+    "number+look": (0, 200, 0),
+    "clear number": (230, 160, 0),
+    "look overruled number": (0, 0, 255),
+    "look, no number": (0, 200, 255),
+    "look, weak number": (0, 140, 255),
+    "duplicate number": (200, 0, 200),
+    "starter": (200, 200, 200),
+    "unidentified": (90, 90, 90),
+}
+
+
+def _step_identify(res: PipelineResult) -> np.ndarray:
+    tiles = {}
+    for c in res.cells:
+        view = (c.image * 0.55).astype(np.uint8)
+        n = view.shape[0]
+        cv2.rectangle(view, (0, 0), (n - 1, n - 1), WHY_COLORS.get(c.why, (255, 0, 255)), 10)
+        tid = "?" if c.tile_id is None else f"#{c.tile_id}"
+        tid += "  table" if c.source == "table" else "  vision"
+        num = "-" if c.number is None else f"{c.number} (d {c.number_dist:.1f})"
+        look = "-" if c.look is None else f"{c.look.number} ({c.look.similarity:.2f}, +{c.look.margin:.2f})"
+        if c.why == "starter":
+            look = "-"
+        lines = [(tid, 0.9), (c.why, 0.72), (f"number {num}", 0.66), (f"look {look}", 0.66)]
+        lines += [(f"vision: {d}", 0.62) for d in c.disagree[:3]]
+        y = 34
+        for text, sc in lines:
+            color = (90, 130, 255) if text.startswith("vision:") else (255, 255, 255)
+            _label(view, text, (14, y), sc, color)
+            y += int(44 * sc) + 6
+        tiles[(c.row, c.col)] = view
+    return _grid(res, tiles)
+
+
 STEPS = [
     ("mask", "1. Tile mask",
      ("Pixels that look like sand or sky tiles (bright, low saturation, or sky blue), with holes filled. "
@@ -225,6 +260,13 @@ STEPS = [
      ("Every detection on every tile, with the per-tile window counts and birds. #n is the tile "
      "identified by its printed number; * means its contents came from the table of known tiles."),
      _step_detections),
+    ("identify", "8. Tile identification",
+     ("How each tile was recognised. 'number' is the printed number as read, with its glyph distance "
+      "(under 2.5 counts as clear); 'look' is the closest-looking known tile, with similarity and lead "
+      "over the runner-up. Border: green number and look agree, blue clear number, orange look alone, "
+      "red look overruled the number, purple duplicate number, grey unidentified. 'vision:' lines are "
+      "where the colour reading differed from the table (vision > table)."),
+     _step_identify),
 ]
 
 

@@ -18,6 +18,7 @@ import base64
 import hashlib
 import io
 import json
+import logging
 import os
 import secrets
 import threading
@@ -49,6 +50,7 @@ DATA_DIR = Path(os.environ.get("SANDCASTLES_DATA_DIR", "feedback_data"))
 NO_CASTLE = ("I couldn't find a castle in that photo. Shoot from above, fill the frame, "
              "and keep the whole castle in view.")
 _reader = CastleReader()
+log = logging.getLogger("sandcastles.web")
 _lock = threading.Lock()  # one CV job at a time: keeps memory flat on a small server
 
 app = FastAPI(title="Sandcastles scorer", docs_url=None, redoc_url=None, openapi_url=None)
@@ -152,10 +154,13 @@ def _score_bytes(data: bytes, visitor: dict | None = None) -> dict:
     try:
         res, review, ms = _run(img)
     except Exception as e:  # lattice fit fails when no castle is visible
-        if visitor is not None:
-            _save_upload(data, img, None, f"{type(e).__name__}: {e}", None, visitor)
+        uid = _save_upload(data, img, None, f"{type(e).__name__}: {e}", None, visitor) if visitor is not None else None
+        log.info("score: no castle, upload %s, %dx%d: %s", uid, img.shape[1], img.shape[0], e)
         raise HTTPException(422, NO_CASTLE) from e
     upload_id = _save_upload(data, img, res, None, ms, visitor) if visitor is not None else None
+    log.info("score: %d points, %d tiles, %d from table, upload %s, visitor %s, %.0f ms",
+             res.score.total, len(res.cells), res.info.get("from_table", 0), upload_id,
+             (visitor or {}).get("client_id") or (visitor or {}).get("ip_ua_hash"), ms)
     s = res.score
     return {
         "upload_id": upload_id,
@@ -297,6 +302,7 @@ async def api_feedback(
         "extension": Path(photo.filename or "").suffix.lower()[:10] or None,
     }
     fid = await run_in_threadpool(_save_feedback, data, verdict, reading, correct_total, note, client, photo_info)
+    log.info("vote: %s, correct total %s, id %s, upload %s", verdict, correct_total or "-", fid, client["upload_id"])
     return {"ok": True, "id": fid}
 
 
@@ -336,7 +342,12 @@ def main(argv: list[str] | None = None) -> None:
     p = argparse.ArgumentParser(prog="sandcastles-web")
     p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--port", type=int, default=8000)
+    p.add_argument("--log-level", default=os.environ.get("SANDCASTLES_LOG_LEVEL", "INFO"),
+                   help="INFO: one line per photo and vote; DEBUG: also every tile's identification")
     a = p.parse_args(argv)
+    # To journald on the server (journalctl -u sandcastles). No IP addresses are logged.
+    logging.basicConfig(level=a.log_level.upper(), format="%(levelname)s %(name)s: %(message)s")
+    logging.getLogger("PIL").setLevel(logging.WARNING)
     # No access log: it would record visitor IP addresses, which we promise not to keep
     # (uploads keep only a salted hash).
     uvicorn.run(app, host=a.host, port=a.port, proxy_headers=True, workers=1, access_log=False)

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -95,7 +96,6 @@ def compare(got: Castle, want: Castle) -> list[str]:
 def labelled_photos(folder: str | Path) -> list[tuple[Path, Path]]:
     """(photo, label) pairs in a folder: x.jpg with x.json, or several views
     x_1.jpg, x_2.jpg ... of one castle sharing x.json."""
-    import re
 
     out = []
     for photo in sorted(Path(folder).iterdir()):
@@ -168,6 +168,11 @@ def _cmd_eval(a) -> int:
         print(f"{photo_id(photo)}: {'ok ' if ok else 'BAD'} read {res.score.total}, expected {exp}, {len(errs)} tile errors")
         for e in errs:
             print(f"    {e}")
+        # How each wrong tile was identified: the quickest clue to why it's wrong.
+        by_pos = {(c.row, c.col): c for c in res.cells}
+        for pos in dict.fromkeys(tuple(map(int, m)) for m in re.findall(r"\((\d+), (\d+)\)", "\n".join(errs))):
+            if pos in by_pos:
+                print(f"      = {by_pos[pos].describe()}")
     for h in held:
         h.clear()
     print(f"{bad} of {len(pairs)} photo(s) wrong; {identified} of {total_tiles} tiles taken from the known-tile table")
@@ -289,6 +294,8 @@ def _cmd_audit(a) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="sandcastles", description="Score a Sandcastles castle from a photo.")
+    p.add_argument("-v", "--verbose", action="count", default=0,
+                   help="log each photo's read (-v) and every tile's identification (-vv)")
     sub = p.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("score", help="read a photo and score it")
@@ -328,6 +335,12 @@ def main(argv: list[str] | None = None) -> int:
     st.set_defaults(fn=_cmd_stats)
 
     a = p.parse_args(argv)
+    if a.verbose:
+        import logging
+
+        logging.basicConfig(level=logging.DEBUG if a.verbose > 1 else logging.INFO,
+                            format="%(levelname)s %(name)s: %(message)s")
+        logging.getLogger("PIL").setLevel(logging.WARNING)
     return a.fn(a)
 
 
