@@ -16,7 +16,7 @@ def test_index():
     assert r.status_code == 200 and "Sandcastles scorer" in r.text
 
 
-@pytest.mark.parametrize("name,total", [("castle_01", 56), ("castle_02", 45)])
+@pytest.mark.parametrize("name,total", [("castle_01", 61), ("castle_02", 50)])
 def test_score_photo(name, total):
     with open(FIX / f"{name}.jpg", "rb") as f:
         r = client.post("/api/score", files={"photo": (f"{name}.jpg", f, "image/jpeg")})
@@ -49,7 +49,7 @@ def test_feedback_saves_photo_reading_and_provenance(tmp_path, monkeypatch):
     monkeypatch.setattr(web, "DATA_DIR", tmp_path)
     raw = (FIX / "castle_01.jpg").read_bytes()
     r = client.post("/api/feedback", files={"photo": ("IMG_1.JPG", raw, "image/jpeg")},
-                    data={"verdict": "bad", "reading": json.dumps({"total": 56, "build": "abc1234"}),
+                    data={"verdict": "bad", "reading": json.dumps({"total": 61, "build": "abc1234"}),
                           "correct_total": "57", "note": "bottom row"},
                     headers={"user-agent": "test-agent"})
     assert r.status_code == 200
@@ -58,15 +58,15 @@ def test_feedback_saves_photo_reading_and_provenance(tmp_path, monkeypatch):
     assert (d / "photo.jpg").stat().st_size > 0 and (d / "review.jpg").stat().st_size > 0
     m = json.loads((d / "meta.json").read_text())
     assert m["schema"] == web.META_SCHEMA
-    assert (m["verdict"], m["correct_total"], m["note"], m["scored_total"]) == ("bad", 57, "bottom row", 56)
+    assert (m["verdict"], m["correct_total"], m["note"], m["scored_total"]) == ("bad", 57, "bottom row", 61)
     assert m["build"]["commit"] and len(m["build"]["commit"]) == 40  # this checkout's commit
     assert m["runtime"]["opencv"] and m["runtime"]["python"]
     assert m["config"]["work_size"] == 2400 and len(m["config_hash"]) == 12
     assert m["photo"]["upload_sha256"] == hashlib.sha256(raw).hexdigest()
     assert m["photo"]["extension"] == ".jpg" and m["photo"]["upload_bytes"] == len(raw)
-    assert m["result"]["total"] == 56 and len(m["result"]["tiles"]) == 16
+    assert m["result"]["total"] == 61 and len(m["result"]["tiles"]) == 16
     assert m["result"]["tiles"][0]["detections"] and m["result"]["window_rows"]
-    assert m["client"] == {"user_agent": "test-agent", "reading": {"total": 56, "build": "abc1234"},
+    assert m["client"] == {"user_agent": "test-agent", "reading": {"total": 61, "build": "abc1234"},
                            "build": "abc1234", "matches_server": True}
     assert m["error"] is None and m["processing_ms"] > 0
 

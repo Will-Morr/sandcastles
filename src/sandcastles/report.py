@@ -217,6 +217,7 @@ def review_image(res: PipelineResult, title: str = "Sandcastles score", row_y: d
     lines = [
         ("windows", "Windows", f"{sum(1 for w in sc.window_rows if w.points)} scoring rows", sc.windows),
         ("starfish", "Starfish", f"{len(sc.star_pairs)} matching pairs", sc.starfish),
+        ("starfish", "Star set", f"{len(c['star_colors'])} of 5 colours", sc.star_set),
         ("birds", "Birds", f"{c['birds']} birds", sc.birds),
         ("shells", "Shells", f"{c['shells']} × 1", sc.shells),
         ("shovels", "Shovels", f"{c['shovels']} × 2", sc.shovels),

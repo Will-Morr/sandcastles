@@ -50,6 +50,6 @@ def test_cli_writes_review_and_json(tmp_path, capsys):
     out, js = tmp_path / "review.png", tmp_path / "castle.json"
     assert main(["score", str(FIX / "castle_02.jpg"), "-o", str(out), "--json", str(js)]) == 0
     assert out.stat().st_size > 10_000
-    assert "TOTAL      45" in capsys.readouterr().out
+    assert "TOTAL      50" in capsys.readouterr().out
     assert main(["rescore", str(js)]) == 0
-    assert "TOTAL      45" in capsys.readouterr().out
+    assert "TOTAL      50" in capsys.readouterr().out

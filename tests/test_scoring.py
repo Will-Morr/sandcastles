@@ -57,11 +57,36 @@ def test_json_roundtrip(tmp_path):
 
 def test_example_castle_total():
     s = score(Castle.load(FIX / "castle_01.json"))
-    assert s.parts == {"windows": 11, "birds": 8, "starfish": 33, "shells": 2, "shovels": 2, "buckets": 0, "sky": 0}
-    assert s.total == 56
+    assert s.parts == {"windows": 11, "birds": 8, "starfish": 33, "star_set": 5, "shells": 2, "shovels": 2, "buckets": 0, "sky": 0}
+    assert s.total == 61  # 56 + starfish set bonus
 
 
 def test_example_castle_02_total():
     s = score(Castle.load(FIX / "castle_02.json"))
-    assert s.parts == {"windows": 19, "birds": 5, "starfish": 9, "shells": 7, "shovels": 2, "buckets": 3, "sky": 0}
-    assert s.total == 45
+    assert s.parts == {"windows": 19, "birds": 5, "starfish": 9, "star_set": 5, "shells": 7, "shovels": 2, "buckets": 3, "sky": 0}
+    assert s.total == 50  # 45 + starfish set bonus
+
+
+def test_star_set_bonus_needs_every_colour():
+    tiles = [Tile(lo=1, stars=[c]) for c in ("pink", "blue", "green", "yellow")]
+    c = Castle()
+    for i, t in enumerate(tiles):
+        c[0, i] = t
+    assert score(c).star_set == 0
+    c[0, 4] = Tile(stars=["red"])
+    assert score(c).star_set == 5
+
+
+def test_rulebook_complete_castle_example():
+    # Rulebook p.14 (no printed total): windows 26 with the card's +1 over 15,
+    # birds 8, one starfish pair 3, set bonus 5, shells 4, shovels 4, buckets 12, sky 5.
+    s = score(Castle.load(FIX / "rulebook_p14.json"))
+    assert s.parts == {"windows": 26, "birds": 8, "starfish": 3, "star_set": 5, "shells": 4,
+                       "shovels": 4, "buckets": 12, "sky": 5}
+    assert s.total == 67
+
+
+def test_majority_bonuses_friendly_ties():
+    from sandcastles.scoring import majority_bonuses
+    t = [{"shells": 3, "shovels": 1, "buckets": 0}, {"shells": 3, "shovels": 2, "buckets": 0}]
+    assert majority_bonuses(t) == [3, 5]

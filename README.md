@@ -70,15 +70,17 @@ Shoot from roughly overhead, from any side of the table: the pipeline works out 
 
 ## Scoring rules
 
-These come from the printed scoring card in the box, and are implemented in `src/sandcastles/scoring.py`:
+These come from the printed scoring card and the rulebook (pp. 9-12), and are implemented in `src/sandcastles/scoring.py`:
 
 | Category | Rule |
 |---|---|
-| Windows | Each tile has 2 window rows, so a castle has 10. Each row scores by its window count: 0-4 → 0, 5-8 → 1, 9-11 → 2, 12-13 → 3, 14 → 4, 15+ → 5, +1 per window over 15 |
+| Windows | Each tile has 2 window rows, so a castle has 10. Each row scores by its window count: 0-4 → 0, 5-8 → 1, 9-11 → 2, 12-13 → 3, 14 → 4, 15+ → 5, +1 per window over 15 (the card's rule; the rulebook table stops at 5, see `WINDOW_BONUS_OVER_15`) |
 | Birds | Total birds 1, 2, 3, 4, 5, 6, 7+ → 1, 1, 2, 3, 5, 8, 13 |
 | Starfish | 3 per pair of same-colour starfish on orthogonally adjacent tiles (card shapes: diagonal 0, pair 3, L 6, square 12) |
+| Starfish set | +5 for at least one starfish of every colour (rulebook p. 11) |
 | Shells / shovels / buckets | 1 / 2 / 3 each |
 | Sky tiles | 5 for having 5. Sky tiles drop onto the top sand tile in their column before scoring |
+| Majorities | Not in the score: most shells +3, most shovels +2, most buckets +1, ties friendly. They need the other players' castles; `scoring.majority_bonuses` works them out from a list of counts |
 
 ## The pipeline
 
