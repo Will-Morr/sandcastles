@@ -23,6 +23,9 @@ def test_score_photo(name, total):
     assert r.status_code == 200
     d = r.json()
     assert d["total"] == total
+    assert len(d["score_rows"]) == len(d["parts"])
+    assert sum(row["points"] for row in d["score_rows"]) == total
+    assert d["summary_height"] > 0
     assert d["review"].startswith("data:image/jpeg;base64,")
 
 

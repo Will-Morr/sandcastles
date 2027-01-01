@@ -35,7 +35,7 @@ from fastapi.responses import HTMLResponse
 from .buildinfo import build_info, runtime_info
 from .debug import steps as debug_steps
 from .pipeline import PIPELINE_VERSION, CastleReader, PipelineResult
-from .report import review_image
+from .report import SUMMARY_HEIGHT, review_image, score_rows
 
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_FEEDBACK = 5000  # stop accepting votes past this many saved examples
@@ -79,6 +79,8 @@ def _score_bytes(data: bytes) -> dict:
     return {
         "total": s.total,
         "parts": s.parts,
+        "score_rows": [{"name": name, "detail": detail, "points": pts} for _, name, detail, pts in score_rows(s)],
+        "summary_height": SUMMARY_HEIGHT,
         "counts": s.counts,
         "pairs": len(s.star_pairs),
         "tiles": res.info.get("tiles_found"),

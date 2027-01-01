@@ -63,7 +63,6 @@ def test_multiview_ratchet():
     score the same. Not there yet: this only guards against going backwards.
     Raise MIN_EXACT as the reader improves."""
     from sandcastles.cli import labelled_photos
-
     from sandcastles.vision import numerals
 
     MIN_EXACT, MAX_ERROR = 3, 60  # exact totals; summed |read - true| over all 14 photos

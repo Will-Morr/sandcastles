@@ -1,9 +1,4 @@
-"""The review image: one clean graphic showing how a castle was scored.
-
-Left: the castle rebuilt from the photo's own tiles (upright, settled), with
-lines joining every scoring starfish pair and the window count + points for
-each of the 10 window rows. Right: the score breakdown and total.
-"""
+"""Shareable scorecard with the settled castle above the score breakdown."""
 
 from __future__ import annotations
 
@@ -18,12 +13,12 @@ from .pipeline import PipelineResult
 from .vision.config import VisionConfig
 
 # Palette, taken from the game's scoring card.
-BG = (205, 232, 248)
+BG = (226, 244, 248)
 PANEL = (255, 255, 255)
 INK = (18, 50, 74)
-MUTED = (104, 132, 152)
+MUTED = (66, 94, 112)
 LINE = (224, 236, 244)
-ACCENT = (255, 107, 74)
+ACCENT = (0, 101, 110)
 SAND = (238, 196, 128)
 SKY = (124, 196, 236)
 STAR_RGB = {
@@ -90,14 +85,33 @@ def _icon(d: ImageDraw.ImageDraw, kind: str, cx: int, cy: int, s: int) -> None:
         d.rectangle((cx - s * 0.4, cy + s * 0.1, cx + s * 0.4, cy + s * 0.4), fill=SAND)
 
 
+# The web page shows the board alone above a responsive HTML breakdown.
+# The viewer and shared JPEG include the complete scorecard.
+SUMMARY_HEIGHT = 680
+
+
+def score_rows(sc):
+    c = sc.counts
+    rows = sum(bool(w.points) for w in sc.window_rows)
+    return [
+        ("windows", "Windows", f"{rows} scoring row{'s' if rows != 1 else ''}", sc.windows),
+        ("starfish", "Starfish", f"{len(sc.star_pairs)} pair{'s' if len(sc.star_pairs) != 1 else ''} × 3", sc.starfish),
+        ("starfish", "Star set", f"{len(c['star_colors'])} of 5 colours", sc.star_set),
+        ("birds", "Birds", f"{c['birds']} bird{'s' if c['birds'] != 1 else ''}", sc.birds),
+        ("shells", "Shells", f"{c['shells']} × 1", sc.shells),
+        ("shovels", "Shovels", f"{c['shovels']} × 2", sc.shovels),
+        ("buckets", "Buckets", f"{c['buckets']} × 3", sc.buckets),
+        ("sky", "Sky tiles", f"{c['sky']} of 5", sc.sky),
+    ]
+
+
 def review_image(res: PipelineResult, title: str = "Sandcastles score", row_y: dict | None = None) -> Image.Image:
     sc = res.score
     row_y = row_y or VisionConfig().row_y
     T = 168  # tile size on the card
     G = 6  # gap between tiles
-    M = 36  # outer margin
-    CHIP_W = 118
-    PANEL_W = 430
+    M = 22  # outer margin
+    CHIP_W = 182
 
     settled = res.castle.settled()
     # The scored castle is the settled one; find each tile's settled spot.
@@ -110,19 +124,17 @@ def review_image(res: PipelineResult, title: str = "Sandcastles score", row_y: d
 
     grid_w = SIZE * T + (SIZE - 1) * G
     grid_h = rows_used * T + (rows_used - 1) * G
-    head_h = 120
-    W = M + grid_w + 16 + CHIP_W + M + PANEL_W + M
-    H = max(head_h + grid_h + M + 40, head_h + 560)
-    img = Image.new("RGB", (W, H), BG)
+    head_h = 70
+    W = 2 * M + grid_w + 16 + CHIP_W
+    board_h = head_h + grid_h + M
+    img = Image.new("RGB", (W, board_h + SUMMARY_HEIGHT), BG)
     d = ImageDraw.Draw(img)
-
-    # ---- header -----------------------------------------------------------------
-    d.text((M, 30), title, font=_font(44, "bold"), fill=INK)
-    n_tiles = sc.counts["tiles"]
-    d.text((M, 84), f"{n_tiles} tiles read from the photo", font=_font(18), fill=MUTED)
-
-    # ---- castle ---------------------------------------------------------------------
     gx, gy = M, head_h
+    cx0 = gx + grid_w + 16
+    d.text((M, 33), f"{sc.counts['tiles']} tiles", font=_font(36, "bold"), fill=INK, anchor="lm")
+    d.text((cx0 - 12, 33), "Windows", font=_font(32, "bold"), fill=INK, anchor="rm")
+    _icon(d, "windows", cx0 + 32, 34, 38)
+    d.text((W - M - 10, 33), "Pts", font=_font(32, "bold"), fill=INK, anchor="rm")
 
     def cell_xy(r, c):
         return gx + c * (T + G), gy + (rows_used - 1 - r) * (T + G)
@@ -174,71 +186,34 @@ def review_image(res: PipelineResult, title: str = "Sandcastles score", row_y: d
     for (r, c), cr in pos.items():
         if cr.reading.birds:
             x, y = cell_xy(r, c)
-            label = f"{cr.reading.birds} bird{'s' * (cr.reading.birds > 1)}"
-            f = _font(15, "bold")
-            tw = d.textlength(label, font=f)
-            d.rounded_rectangle((x + T - tw - 18, y + 6, x + T - 6, y + 30), radius=12, fill=INK)
-            d.text((x + T - tw - 12, y + 9), label, font=f, fill=PANEL)
+            d.rounded_rectangle((x + T - 82, y + 4, x + T - 4, y + 48), radius=15, fill=PANEL)
+            _icon(d, "birds", x + T - 60, y + 26, 38)
+            d.text((x + T - 24, y + 24), str(cr.reading.birds), font=_font(32, "bold"), fill=INK, anchor="mm")
 
-    # ---- window row chips -----------------------------------------------------------
-    cx0 = gx + grid_w + 16
-    f_n, f_p = _font(17, "bold"), _font(13)
-    max_pts = max((w.points for w in sc.window_rows), default=1) or 1
     for w in sc.window_rows:
         if w.row >= rows_used:
             continue
         _, y = cell_xy(w.row, 0)
-        ry = row_y[w.half]
-        cy = y + ry * T
-        x0, x1 = cx0, cx0 + CHIP_W
-        if w.points:
-            t = w.points / max_pts
-            fill = tuple(int(PANEL[i] * (1 - t) + ACCENT[i] * t * 0.85 + PANEL[i] * t * 0.15) for i in range(3))
-            ink = PANEL if t > 0.6 else INK
-        else:
-            fill, ink = (232, 240, 246), MUTED
-        d.rounded_rectangle((x0, cy - 22, x1, cy + 22), radius=12, fill=fill)
-        d.line([(x0 - 14, cy), (x0 - 2, cy)], fill=(150, 180, 200), width=2)
-        d.text((x0 + 12, cy - 21), f"{w.count}", font=f_n, fill=ink)
-        d.text((x0 + 12, cy), "windows", font=f_p, fill=ink)
-        pts = f"+{w.points}"
-        d.text((x1 - 12 - d.textlength(pts, font=_font(22, "bold")), cy - 15), pts, font=_font(22, "bold"), fill=ink)
+        cy = y + row_y[w.half] * T
+        d.rounded_rectangle((cx0, cy - 29, W - M, cy + 29), radius=14, fill=PANEL)
+        d.text((cx0 + 34, cy - 2), str(w.count), font=_font(36), fill=MUTED, anchor="mm")
+        d.rounded_rectangle((cx0 + 73, cy - 29, W - M, cy + 29), radius=14, fill=ACCENT if w.points else LINE)
+        d.text((cx0 + 127, cy - 2), f"+{w.points}", font=_font(38, "bold"),
+               fill=PANEL if w.points else MUTED, anchor="mm")
 
-    # ---- breakdown panel ---------------------------------------------------------------
-    px = cx0 + CHIP_W + M
-    py = head_h
-    ph = H - py - M
-    d.rounded_rectangle((px, py, px + PANEL_W, py + ph), radius=22, fill=PANEL)
-    d.text((px + 28, py + 24), "Total", font=_font(22, "bold"), fill=MUTED)
-    total = str(sc.total)
-    d.text((px + 28, py + 48), total, font=_font(84, "bold"), fill=ACCENT)
-
-    c = sc.counts
-    lines = [
-        ("windows", "Windows", f"{sum(1 for w in sc.window_rows if w.points)} scoring rows", sc.windows),
-        ("starfish", "Starfish", f"{len(sc.star_pairs)} matching pairs", sc.starfish),
-        ("starfish", "Star set", f"{len(c['star_colors'])} of 5 colours", sc.star_set),
-        ("birds", "Birds", f"{c['birds']} birds", sc.birds),
-        ("shells", "Shells", f"{c['shells']} × 1", sc.shells),
-        ("shovels", "Shovels", f"{c['shovels']} × 2", sc.shovels),
-        ("buckets", "Buckets", f"{c['buckets']} × 3", sc.buckets),
-        ("sky", "Sky tiles", f"{c['sky']} of 5", sc.sky),
-    ]
-    ly = py + 170
-    row_h = (ph - 190) / len(lines)
-    best = max(v for *_, v in lines) or 1
-    for kind, name, detail, pts in lines:
-        d.line([(px + 24, ly - 8), (px + PANEL_W - 24, ly - 8)], fill=LINE, width=1)
-        _icon(d, kind, px + 46, int(ly + row_h / 2 - 6), 34)
-        d.text((px + 78, ly + 4), name, font=_font(21, "bold"), fill=INK if pts else MUTED)
-        d.text((px + 78, ly + 31), detail, font=_font(15), fill=MUTED)
-        s = str(pts)
-        f = _font(30, "bold")
-        d.text((px + PANEL_W - 28 - d.textlength(s, font=f), ly + 6), s, font=f, fill=INK if pts else MUTED)
-        bar_w = (PANEL_W - 48 - 78 - 60) * pts / best
-        if pts:
-            d.rounded_rectangle((px + 78, ly + row_h - 22, px + 78 + max(bar_w, 6), ly + row_h - 16), radius=3, fill=ACCENT)
-        ly += row_h
+    d.rectangle((0, board_h, W, img.height), fill=PANEL)
+    d.text((M, board_h + 78), title, font=_font(53, "bold"), fill=INK, anchor="lm")
+    d.text((W - M, board_h + 75), f"{sc.total} pts", font=_font(70, "bold"), fill=ACCENT, anchor="rm")
+    for index, (kind, name, detail, pts) in enumerate(score_rows(sc)):
+        col, row = divmod(index, 4)
+        x = col * (W // 2) + M
+        right = (col + 1) * (W // 2) - M
+        y = board_h + 150 + row * 128
+        d.line((x, y, right, y), fill=LINE, width=3)
+        _icon(d, kind, x + 32, y + 60, 60)
+        d.text((x + 82, y + 41), name, font=_font(42, "bold"), fill=INK, anchor="lm")
+        d.text((x + 82, y + 90), detail, font=_font(35), fill=MUTED, anchor="lm")
+        d.text((right - 6, y + 60), str(pts), font=_font(55, "bold"), fill=INK if pts else MUTED, anchor="rm")
 
     return img
 
