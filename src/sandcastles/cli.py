@@ -117,8 +117,13 @@ def _cmd_eval(a) -> int:
     reader = CastleReader(VisionConfig.from_json(a.config) if a.config else None)
     bad = 0
     pairs = labelled_photos(a.folder)
+    from .vision import numerals
+
     for photo, label in pairs:
         want = Castle.load(label)
+        numerals.HOLDOUT.clear()
+        if a.holdout:
+            numerals.HOLDOUT.add(photo.stem)
         try:
             res = reader.read(photo)
         except Exception as e:  # noqa: BLE001 - report and keep going
@@ -160,6 +165,8 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("eval", help="check every labelled photo in a folder (x.jpg + x.json)")
     e.add_argument("folder", nargs="?", default="tests/fixtures")
     e.add_argument("--config", help="JSON file overriding VisionConfig values")
+    e.add_argument("--holdout", action="store_true",
+                   help="leave each photo's own examples out of the numeral classifier (honest accuracy)")
     e.set_defaults(fn=_cmd_eval)
 
     a = p.parse_args(argv)

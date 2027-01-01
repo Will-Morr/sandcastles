@@ -61,6 +61,7 @@ class VisionConfig:
     tile_number_y: float = 0.85
     numeral_k: int = 3
     numeral_max_dist: float = 9.0
+    numeral_override_dist: float = 7.0  # a numeral this close to its examples overrides the colour call
     numeral_claim: float = 0.45  # an item's body reaches this far (x numeral size) past its numeral
     white_rel_v: int = 12  # numeral white: V this far above the sand's, and either...
     white_min_hue_dist: int = 40  # ...this far from the sand's hue (numerals are bluish)...

@@ -15,6 +15,7 @@ import numpy as np
 
 from .config import VisionConfig
 from .lattice import in_ranges
+from .numerals import ITEMS, read_numerals
 
 
 @dataclass
@@ -245,6 +246,41 @@ class TileReader:
                 label = "star:yellow"
             taken.append(b.box)
             dets.append(Detection(label, b.box, round(digit, 2)))
+
+        # ---- items the colour tests missed, by their numerals -------------------
+        # Every item carries its value as a white numeral (1 shell, 2 shovel,
+        # 3 bucket), whatever colour its print is. A numeral outside every item
+        # found above is an item those colour tests missed; a "1" on a yellow
+        # "starfish" means it was really a golden shell.
+        counts = {"shell": shells, "shovel": shovels, "bucket": buckets}
+        items = [d for d in dets if d.label in counts]
+        for nm in read_numerals(white, cfg):
+            if not nm.value:
+                continue
+            x, y, w, h = nm.box
+            c = (x + w / 2, y + h / 2)
+            kind = ITEMS[nm.value]
+            host = next((d for d in items if _inside(c, d.box, pad=int(0.25 * max(d.box[2], d.box[3])))), None)
+            if host is not None:
+                # Already found by colour. A clear numeral settles what it is.
+                if host.label != kind and nm.dist <= cfg.numeral_override_dist:
+                    counts[host.label] -= 1
+                    counts[kind] += 1
+                    host.label = kind
+                continue
+            star = next((d for d in dets if d.label.startswith("star:") and _inside(c, d.box)), None)
+            if star is not None:
+                if kind != "shell" or star.label != "star:yellow":
+                    continue  # a starfish's white centre or outline
+                dets.remove(star)
+                stars.remove("yellow")
+            counts[kind] += 1
+            p = int(cfg.numeral_claim * max(w, h))
+            taken.append((x - p, y - p, w + 2 * p, h + 2 * p))
+            d = Detection(kind, nm.box, nm.dist)
+            dets.append(d)
+            items.append(d)
+        shells, shovels, buckets = counts["shell"], counts["shovel"], counts["bucket"]
 
         # ---- windows ------------------------------------------------------------
         wmask = in_ranges(hsv, self._window_ranges(hsv))

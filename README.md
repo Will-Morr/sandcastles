@@ -121,7 +121,7 @@ Every threshold is in `vision/config.py` (`VisionConfig`) and can be overridden 
 - Boards A and B vary by several points between photos.
 - A far-away shot (`board_b_2`) finds only a few tiles.
 
-`test_multiview_ratchet` stops the count of exact reads from going down.
+`test_multiview_ratchet` stops the count of exact reads and the total error (with `--holdout`) from getting worse.
 
 The colour thresholds are calibrated on these photos and one tile set's art, so **check the review image**. If something is misread, save `--json`, fix that tile, and run `rescore`. Adding a misread photo and its labels (`x.jpg` + `x.json`) to `tests/fixtures/` and running `sandcastles eval` is the way to tune further.
 
@@ -133,6 +133,12 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.5.0**
+  - Items are also read from their printed numeral (1 shell, 2 shovel, 3 bucket), using a nearest-neighbour shape classifier trained on the labelled photos (`vision/numerals.py`, rebuilt with `tools/train_numerals.py`).
+  - A numeral picks up items the colour tests missed, such as small golden shells and shovels.
+  - A "1" sitting on a yellow "starfish" turns it into a golden shell.
+  - A clear numeral overrides the colour test's call.
+  - `sandcastles eval --holdout` stops a photo from reading its own numeral examples. Holdout error on the multi-view photos fell from 73 to 58 points, and on the four fixtures from 3 to 1.
 - **0.4.0**
   - Adds the rulebook's +5 starfish set bonus.
   - Adds a computer-vision steps panel on the page.

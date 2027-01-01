@@ -64,9 +64,18 @@ def test_multiview_ratchet():
     Raise MIN_EXACT as the reader improves."""
     from sandcastles.cli import labelled_photos
 
-    MIN_EXACT = 3
+    from sandcastles.vision import numerals
+
+    MIN_EXACT, MAX_ERROR = 3, 60  # exact totals; summed |read - true| over all 14 photos
     reader = CastleReader()
-    exact = 0
-    for photo, label in labelled_photos(MULTI):
-        exact += reader.read(photo).score.total == score(Castle.load(label)).total
-    assert exact >= MIN_EXACT
+    exact = error = 0
+    try:
+        for photo, label in labelled_photos(MULTI):
+            numerals.HOLDOUT.clear()
+            numerals.HOLDOUT.add(photo.stem)  # don't let a photo read its own numeral examples
+            diff = abs(reader.read(photo).score.total - score(Castle.load(label)).total)
+            exact += diff == 0
+            error += diff
+    finally:
+        numerals.HOLDOUT.clear()
+    assert exact >= MIN_EXACT and error <= MAX_ERROR, (exact, error)
