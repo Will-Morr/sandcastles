@@ -116,8 +116,30 @@ Every threshold is in `vision/config.py` (`VisionConfig`) and can be overridden 
 
 `tests/fixtures/` holds four hand-labelled photos with 69 tiles between them. Two came from live "bad" votes, on a dark table in warm light. Check them all with `uv run sandcastles eval`, which lists every tile that differs from its labels. castle_01, 02 and 04 are read exactly. castle_03 still misses a small golden shell and two birds on odd-shaped sky tiles. castle_01 and 02 stay correct when rotated 90/180/270°, tilted, scaled 0.5×–1.5×, made ±15% brighter or darker, or saved as JPEG at quality 75. Heavy JPEG compression (quality 50) loses the small symbols.
 
+`tests/fixtures/multiview/` holds 14 photos of three more castles, each taken from several angles, with one label file per castle (`board_a.json` etc.). Every photo of a castle should score the same, but they don't yet. Run `uv run sandcastles eval tests/fixtures/multiview` to see the misses:
+- Board C (true total 45) reads exactly on 3 of 6 photos.
+- Boards A and B vary by several points between photos.
+- A far-away shot (`board_b_2`) finds only a few tiles.
+
+`test_multiview_ratchet` stops the count of exact reads from going down.
+
 The colour thresholds are calibrated on these photos and one tile set's art, so **check the review image**. If something is misread, save `--json`, fix that tile, and run `rescore`. Adding a misread photo and its labels (`x.jpg` + `x.json`) to `tests/fixtures/` and running `sandcastles eval` is the way to tune further.
 
 ```bash
 uv run pytest
 ```
+
+## Changelog
+
+The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
+
+- **0.4.0**
+  - Adds the rulebook's +5 starfish set bonus.
+  - Adds a computer-vision steps panel on the page.
+  - Numeral white is now judged relative to each tile's sand. It used to flood bright sand, and that distorted the items.
+  - Shovel detection is recalibrated to match.
+  - Adds the multi-view test photos.
+- **0.3.0**: reads pale windows and bluish numerals; larger UI and a full-screen viewer.
+- **0.2.0**: good/bad votes saved as training data with provenance; about 4× faster.
+- **0.1.0**: first release.
+

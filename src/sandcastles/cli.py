@@ -92,32 +92,47 @@ def compare(got: Castle, want: Castle) -> list[str]:
     return errs
 
 
+def labelled_photos(folder: str | Path) -> list[tuple[Path, Path]]:
+    """(photo, label) pairs in a folder: x.jpg with x.json, or several views
+    x_1.jpg, x_2.jpg ... of one castle sharing x.json."""
+    import re
+
+    out = []
+    for photo in sorted(Path(folder).iterdir()):
+        if photo.suffix.lower() not in (".jpg", ".jpeg", ".png"):
+            continue
+        label = photo.with_suffix(".json")
+        if not label.exists():
+            label = photo.with_name(re.sub(r"_\d+$", "", photo.stem) + ".json")
+        if label.exists():
+            out.append((photo, label))
+    return out
+
+
 def _cmd_eval(a) -> int:
-    """Score every labelled photo (x.jpg + x.json) in a folder against its labels."""
+    """Score every labelled photo in a folder against its labels."""
     from .pipeline import CastleReader
     from .vision.config import VisionConfig
 
     reader = CastleReader(VisionConfig.from_json(a.config) if a.config else None)
     bad = 0
-    for label in sorted(Path(a.folder).glob("*.json")):
-        photo = next((p for ext in (".jpg", ".jpeg", ".png") if (p := label.with_suffix(ext)).exists()), None)
-        if photo is None:
-            continue
+    pairs = labelled_photos(a.folder)
+    for photo, label in pairs:
         want = Castle.load(label)
         try:
             res = reader.read(photo)
         except Exception as e:  # noqa: BLE001 - report and keep going
-            print(f"{label.stem}: ERROR {e}")
+            print(f"{photo.stem}: ERROR {e}")
             bad += 1
             continue
         errs = compare(res.castle, want)
         exp = score(want).total
         ok = not errs and res.score.total == exp
         bad += not ok
-        print(f"{label.stem}: {'ok ' if ok else 'BAD'} read {res.score.total}, expected {exp}, {len(errs)} tile errors")
+        print(f"{photo.stem}: {'ok ' if ok else 'BAD'} read {res.score.total}, expected {exp}, {len(errs)} tile errors")
         for e in errs:
             print(f"    {e}")
-    print(f"{bad} photo(s) wrong")
+    print(f"{bad} of {len(pairs)} photo(s) wrong")
     return 1 if bad else 0
 
 

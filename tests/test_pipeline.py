@@ -53,3 +53,20 @@ def test_cli_writes_review_and_json(tmp_path, capsys):
     assert "TOTAL      50" in capsys.readouterr().out
     assert main(["rescore", str(js)]) == 0
     assert "TOTAL      50" in capsys.readouterr().out
+
+
+MULTI = Path(__file__).parent / "fixtures" / "multiview"
+
+
+def test_multiview_ratchet():
+    """Several photos of the same three castles from different angles should all
+    score the same. Not there yet: this only guards against going backwards.
+    Raise MIN_EXACT as the reader improves."""
+    from sandcastles.cli import labelled_photos
+
+    MIN_EXACT = 3
+    reader = CastleReader()
+    exact = 0
+    for photo, label in labelled_photos(MULTI):
+        exact += reader.read(photo).score.total == score(Castle.load(label)).total
+    assert exact >= MIN_EXACT

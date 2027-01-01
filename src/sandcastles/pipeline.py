@@ -17,6 +17,10 @@ import cv2
 import numpy as np
 
 from .model import Castle, Tile
+
+# Bump when readings can change (vision code, config defaults or scoring rules),
+# and note it in the README's changelog. Shown on the website and saved with votes.
+PIPELINE_VERSION = "0.4.0"
 from .scoring import Score, score
 from .vision import lattice as L
 from .vision.config import VisionConfig
@@ -51,6 +55,7 @@ class PipelineResult:
         and per tile its position, corners, reading and detection boxes."""
         s = self.score
         return _plain({
+            "pipeline_version": PIPELINE_VERSION,
             "total": s.total,
             "parts": s.parts,
             "counts": s.counts,

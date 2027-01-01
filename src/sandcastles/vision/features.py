@@ -154,8 +154,7 @@ class TileReader:
         min_star = cfg.min_star_area * area
         close = n // 40
         # Numerals: white, or very bright and faintly blue (hazy photos tint them).
-        white = cv2.inRange(hsv, (0, 0, 205), (180, 60, 255)) | cv2.inRange(
-            hsv, (0, 0, cfg.bright_white_min_v), (180, cfg.bright_white_max_s, 255))
+        white = self._white(hsv)
         yellow_solid = []  # convex yellow blobs: golden shell halves, not stars
         star_masks = {}
         for color, ranges in cfg.star_hsv.items():
@@ -196,7 +195,8 @@ class TileReader:
                 stars.append("red")
                 taken.append(b.box)
                 dets.append(Detection("star:red", b.box, round(hue, 1)))
-            elif b.area >= cfg.min_shovel_area * area and cfg.shovel_min_white <= digit <= cfg.shovel_max_white:
+            elif (b.area >= cfg.min_shovel_area * area and hue <= cfg.shovel_max_hue
+                  and cfg.shovel_min_white <= digit <= cfg.shovel_max_white):
                 shovels += 1
                 x, y, w, h = b.box
                 # The handle runs up and to the right of the blade (same print on every
@@ -294,6 +294,22 @@ class TileReader:
             detections=dets,
             masks=masks,
         )
+
+    def _white(self, hsv: np.ndarray) -> np.ndarray:
+        """Numeral white, relative to this tile's sand. Numerals are as
+        saturated as the sand but bluish and brighter: so brighter than the
+        sand and either far from its hue or clearly less saturated. (Brightness
+        is normalised so sand sits near V 205; a fixed V cut-off floods it.)"""
+        cfg = self.cfg
+        h, s, v = cv2.split(hsv)
+        sand = (h >= 12) & (h <= 26) & (s < cfg.window_sand_max_s) & (v > 90)
+        if sand.sum() < 0.1 * sand.size:
+            mh, ms, mv = 18.0, 55.0, 205.0
+        else:
+            mh, ms, mv = (float(np.median(c[sand])) for c in (h, s, v))
+        d = np.abs(h.astype(np.int16) - int(mh))
+        hue_far = np.minimum(d, 180 - d) > cfg.white_min_hue_dist
+        return ((v > mv + cfg.white_rel_v) & (hue_far | (s < cfg.white_rel_s * ms))).astype(np.uint8) * 255
 
     def _window_ranges(self, hsv: np.ndarray) -> list:
         """Window colour ranges with the saturation floor set relative to this

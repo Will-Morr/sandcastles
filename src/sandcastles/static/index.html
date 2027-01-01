@@ -62,7 +62,8 @@
   #stepsBody p { margin:0 0 10px; color:var(--muted); font-size:17px; }
   #stepsBody img { width:100%; height:auto; border-radius:10px; display:block; background:#28333d; cursor:zoom-in; }
   #stepsStatus { color:var(--muted); font-size:18px; margin:0 0 12px; }
-  footer { margin-top:32px; font-size:16px; color:var(--muted); text-align:center; }
+  .version { margin:28px 0 0; text-align:center; font-size:17px; color:var(--muted); font-variant-numeric:tabular-nums; }
+  footer { margin-top:10px; font-size:16px; color:var(--muted); text-align:center; }
   #viewer { display:none; position:fixed; inset:0; z-index:10; background:#0b1620; touch-action:none;
              overflow:hidden; user-select:none; -webkit-user-select:none; }
   #viewer.open { display:block; }
@@ -140,11 +141,17 @@
     <p class="vhint">Pinch or double-tap to zoom · drag to move</p>
   </div>
 
+  <p class="version" id="version"></p>
   <footer>Photos are scored in memory and not stored, unless you vote. A voted photo is kept as training data with its score and your browser type, but its location and camera details are removed.</footer>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
 let reviewBlob = null, photoFile = null, lastReading = null;
+
+function showVersion(v, build) {
+  if (v) $("version").textContent = `Scoring pipeline v${v}` + (build ? ` · build ${build}` : "");
+}
+fetch("healthz").then((r) => r.json()).then((h) => showVersion(h.pipeline_version, h.commit)).catch(() => {});
 
 function show(state) {
   $("pick").style.display = state === "pick" ? "" : "none";
@@ -172,10 +179,11 @@ document.querySelectorAll("[data-photo]").forEach((input) => input.addEventListe
     if (!r.ok) return fail(data.detail || `Something went wrong (${r.status}). Try again.`);
     $("total").textContent = data.total;
     $("summary").textContent = `points · ${data.tiles} tiles`;
+    showVersion(data.pipeline_version, data.build);
     $("review").src = data.review;
     reviewBlob = await (await fetch(data.review)).blob();
     photoFile = file;
-    lastReading = { total: data.total, parts: data.parts, counts: data.counts, castle: data.castle, build: data.build };
+    lastReading = { total: data.total, parts: data.parts, counts: data.counts, castle: data.castle, build: data.build, pipeline_version: data.pipeline_version };
     resetFeedback();
     resetSteps();
     show("result");

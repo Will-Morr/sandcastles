@@ -53,6 +53,18 @@ class VisionConfig:
     window_min_s: int = 72
     window_sand_max_s: int = 85  # pixels paler than this count as sand when measuring it
     # Numerals in hazy photos read faintly blue: very bright pixels count as white up to this S.
+    # Item numerals (see vision/numerals.py): component size as a fraction of tile area,
+    # closing kernel as a fraction of tile size, tile-number band, kNN settings.
+    numeral_min_area: float = 0.004
+    numeral_max_area: float = 0.05
+    numeral_close: float = 1 / 60
+    tile_number_y: float = 0.85
+    numeral_k: int = 3
+    numeral_max_dist: float = 9.0
+    numeral_claim: float = 0.45  # an item's body reaches this far (x numeral size) past its numeral
+    white_rel_v: int = 12  # numeral white: V this far above the sand's, and either...
+    white_min_hue_dist: int = 40  # ...this far from the sand's hue (numerals are bluish)...
+    white_rel_s: float = 0.6  # ...or S below this fraction of the sand's
     bright_white_min_v: int = 225
     bright_white_max_s: int = 85
     # Amber blobs bigger than this (fraction of tile) are not windows (starter door).
@@ -89,13 +101,14 @@ class VisionConfig:
     bucket_min_aspect: float = 1.6  # ...or a rim on its own: wide and flat
     golden_shell_min_white: float = 0.05  # the numeral on a golden shell
     shovel_hsv: list[HSVRange] = field(default_factory=lambda: [((0, 90, 120), (14, 255, 255)), ((172, 90, 120), (180, 255, 255))])
-    min_shovel_area: float = 0.018
-    shovel_min_white: float = 0.2  # the "2" on the blade...
+    min_shovel_area: float = 0.010
+    shovel_min_white: float = 0.0  # the "2" on the blade is pale blue, often not white at all...
     shovel_max_white: float = 0.5  # ...but not mostly white (a golden shell's base)
     shovel_handle_reach: float = 0.25  # ignore lavender (the handle) this close
     min_shovel_solidity: float = 0.45
     # Shovel blades are orange-red; red starfish are redder (lower hue).
     shovel_min_hue: float = 7.5
+    shovel_max_hue: float = 13.5  # the starter tile's door is a more orange amber (~14)
 
     # ---- birds -------------------------------------------------------------------
     # White relative to the sky's median saturation/brightness.

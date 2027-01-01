@@ -34,7 +34,7 @@ from fastapi.responses import HTMLResponse
 
 from .buildinfo import build_info, runtime_info
 from .debug import steps as debug_steps
-from .pipeline import CastleReader, PipelineResult
+from .pipeline import PIPELINE_VERSION, CastleReader, PipelineResult
 from .report import review_image
 
 MAX_UPLOAD = 25 * 1024 * 1024
@@ -84,6 +84,7 @@ def _score_bytes(data: bytes) -> dict:
         "tiles": res.info.get("tiles_found"),
         "castle": res.castle.to_dict(),
         "build": build_info().get("commit_short"),
+        "pipeline_version": PIPELINE_VERSION,
         "review": "data:image/jpeg;base64," + base64.b64encode(review).decode(),
     }
 
@@ -211,7 +212,8 @@ async def api_feedback(
 @app.get("/healthz")
 def healthz() -> dict:
     b = build_info()
-    return {"ok": True, "commit": b.get("commit_short"), "deployed_at": b.get("deployed_at")}
+    return {"ok": True, "pipeline_version": PIPELINE_VERSION, "commit": b.get("commit_short"),
+            "deployed_at": b.get("deployed_at")}
 
 
 @app.post("/api/score")
