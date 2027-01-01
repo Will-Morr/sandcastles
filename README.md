@@ -33,7 +33,20 @@ Live at **https://bot.willmorrison.net**. A phone-friendly page: take a photo, g
 uv run --extra web sandcastles-web          # http://localhost:8000
 ```
 
-Photos are scored in memory and not stored, unless the user votes the result **good** or **bad**. Each vote saves a folder in `$SANDCASTLES_DATA_DIR/feedback/<time>-<id>-<good|bad>/`:
+Every scored photo is kept as future training data in `$SANDCASTLES_DATA_DIR/uploads/<time>-<id>/`, including photos where no castle was found:
+- `photo.jpg` is the upload, re-encoded so EXIF, GPS and camera data are dropped.
+- `meta.json` holds the pipeline version, the full reading (or the error), and a rough, anonymous `visitor` fingerprint for usage stats:
+  - `client_id`: a random id the browser keeps in localStorage;
+  - `session_id`: one per page load;
+  - `ip_ua_hash` and `ip_hash`: salted SHA-256 hashes. The salt is a random secret in `$SANDCASTLES_DATA_DIR/.visitor_salt`, and the raw IP is never written.
+  - the user agent and `Accept-Language`;
+  - device hints the page reports: screen, pixel ratio, viewport, time zone, language and touch.
+
+Saving stops when 50,000 uploads are kept or the disk has under 2 GB free. Scoring keeps working either way. The page footer tells users that photos are kept.
+
+`uv run sandcastles stats /var/lib/sandcastles` (on the server, or on a local copy) summarises the data. It shows uploads, distinct and returning visitors, a per-day table, devices, time zones, pipeline versions and votes.
+
+A **good** or **bad** vote also saves a folder in `$SANDCASTLES_DATA_DIR/feedback/<time>-<id>-<good|bad>/`:
 
 | File | Contents |
 |---|---|
@@ -45,12 +58,13 @@ Photos are scored in memory and not stored, unless the user votes the result **g
 - **The vote:** `verdict`, the user's optional `correct_total` and `note`, and `scored_total`.
 - **Provenance:** `build` (git commit, dirty flag, commit time, branch, deploy time), `runtime` (Python, OpenCV, NumPy and Pillow versions), and the full vision `config` plus its `config_hash`.
 - **The result:** the server re-reads the photo when the vote arrives, so `result` always matches this photo and this commit. It has the score breakdown, window rows, starfish pairs, and per tile its position, corners, reading and every detection box. If the photo couldn't be read, `error` explains why, and the photo is still kept.
-- **The photo and client:** `photo` (upload size, SHA-256 hash, size in pixels, file type) and `client` (browser user agent, the reading the browser saw and which build produced it, and whether that matches the server's). IP addresses are not stored.
+- **The photo and client:** `photo` (upload size, SHA-256 hash, size in pixels, file type) and `client` (browser user agent, the reading the browser saw and which build produced it, and whether that matches the server's), the `upload_id` it votes on, and the same `visitor` fingerprint. IP addresses are not stored.
 
 `deploy/deploy.sh` writes the commit into `build.json` on the server, so `/healthz` and every vote show what's deployed. On the server the data lives in `/var/lib/sandcastles`; pull it with:
 
 ```bash
 rsync -az root@host:/var/lib/sandcastles/feedback/ feedback_data/
+rsync -az root@host:/var/lib/sandcastles/uploads/ uploads_data/
 ```
 
 Bad votes with a correct total are the ones to label and add to `tests/fixtures/`. One photo is scored at a time; each takes about 0.3 s on a laptop (0.65 s on a 1-CPU server) and under 200 MB.

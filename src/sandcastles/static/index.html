@@ -193,12 +193,35 @@
     <p class="vhint">Pinch or double-tap to zoom · drag to move</p>
   </div>
 
-  <footer>Photos are scored in memory and not stored, unless you vote. A voted photo is kept as training data with its score and your browser type, but its location and camera details are removed.</footer>
+  <footer>Photos you score are kept to improve the scorer, with the score, your browser type and an anonymous visitor id for usage stats. Location and camera details are removed, and IP addresses aren't stored.</footer>
   <p class="version" id="version"></p>
 </main>
 <script>
 const $ = (id) => document.getElementById(id);
-let reviewBlob = null, photoFile = null, lastReading = null;
+let reviewBlob = null, photoFile = null, lastReading = null, lastUploadId = null;
+
+// Rough, anonymous usage stats: a random id this browser keeps, one per page load,
+// and a few device hints. No names, accounts or tracking across other sites.
+function randomId() {
+  return (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2));
+}
+let clientId = null;
+try {
+  clientId = localStorage.getItem("sc_visitor");
+  if (!clientId) { clientId = randomId(); localStorage.setItem("sc_visitor", clientId); }
+} catch (e) { clientId = null; }
+const sessionId = randomId();
+function addVisitor(body) {
+  if (clientId) body.append("client_id", clientId);
+  body.append("session_id", sessionId);
+  let tz = "";
+  try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ""; } catch (e) {}
+  body.append("device", JSON.stringify({
+    screen: `${screen.width}x${screen.height}`, dpr: window.devicePixelRatio || 1,
+    viewport: `${innerWidth}x${innerHeight}`, tz, lang: navigator.language || "",
+    touch: (navigator.maxTouchPoints || 0) > 0, standalone: matchMedia("(display-mode: standalone)").matches,
+  }));
+}
 
 function showVersion(v, build) {
   if (v) $("version").textContent = `Scoring pipeline v${v}` + (build ? ` · build ${build}` : "");
@@ -226,6 +249,7 @@ document.querySelectorAll("[data-photo]").forEach((input) => input.addEventListe
   show("busy");
   const body = new FormData();
   body.append("photo", file);
+  addVisitor(body);
   try {
     const r = await fetch("api/score", { method: "POST", body });
     const data = await r.json().catch(() => ({}));
@@ -249,6 +273,7 @@ document.querySelectorAll("[data-photo]").forEach((input) => input.addEventListe
     $("board").setAttribute("aria-label", `${data.tiles} tiles. Open the full scorecard`);
     reviewBlob = await (await fetch(data.review)).blob();
     photoFile = file;
+    lastUploadId = data.upload_id || null;
     lastReading = { total: data.total, parts: data.parts, counts: data.counts, castle: data.castle, build: data.build, pipeline_version: data.pipeline_version };
     $("share").textContent = navigator.canShare?.({files:[scoreFile()]}) ? "Share" : "Download";
     resetFeedback();
@@ -315,6 +340,8 @@ async function sendVote(verdict) {
   body.append("photo", photoFile);
   body.append("verdict", verdict);
   body.append("reading", JSON.stringify(lastReading));
+  if (lastUploadId) body.append("upload_id", lastUploadId);
+  addVisitor(body);
   body.append("correct_total", $("correctTotal").value);
   body.append("note", $("note").value);
   let msg;

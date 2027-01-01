@@ -174,6 +174,69 @@ def _cmd_eval(a) -> int:
     return 1 if bad else 0
 
 
+def _device_kind(ua: str) -> str:
+    if "iPhone" in ua or "iPad" in ua:
+        return "iOS"
+    if "Android" in ua:
+        return "Android"
+    if "Mobile" in ua:
+        return "other mobile"
+    return "desktop" if ua else "unknown"
+
+
+def _cmd_stats(a) -> int:
+    """Summarise who uses the web app: uploads, distinct visitors, days, devices, votes."""
+    from collections import Counter, defaultdict
+
+    root = Path(a.data_dir)
+
+    def metas(sub: str) -> list[dict]:
+        out = []
+        for m in sorted((root / sub).glob("*/meta.json")):
+            try:
+                out.append(json.loads(m.read_text()))
+            except (OSError, json.JSONDecodeError):
+                continue
+        return out
+
+    ups, votes = metas("uploads"), metas("feedback")
+
+    def who(v: dict) -> str | None:
+        return v.get("client_id") or v.get("ip_ua_hash")
+
+    visitors = Counter(who(u.get("visitor", {})) for u in ups)
+    visitors.pop(None, None)
+    ok = sum(u.get("error") is None for u in ups)
+    print(f"uploads: {len(ups)} ({ok} scored, {len(ups) - ok} no castle found)")
+    print(f"distinct visitors: {len(visitors)} (by browser id, else IP+browser hash); "
+          f"distinct networks: {len({u.get('visitor', {}).get('ip_hash') for u in ups} - {None})}; "
+          f"sessions: {len({u.get('visitor', {}).get('session_id') for u in ups} - {None})}")
+    if visitors:
+        returning = sum(1 for vid in visitors
+                        if len({u["received"][:10] for u in ups if who(u.get("visitor", {})) == vid}) > 1)
+        print(f"returning visitors (seen on 2+ days): {returning}; "
+              f"uploads per visitor: median {sorted(visitors.values())[len(visitors) // 2]}, max {max(visitors.values())}")
+    by_day: dict[str, list] = defaultdict(list)
+    for u in ups:
+        by_day[u["received"][:10]].append(u)
+    if by_day:
+        print("\nday         uploads  visitors")
+        for day in sorted(by_day)[-a.days:]:
+            us = by_day[day]
+            print(f"{day}  {len(us):7d}  {len({who(u.get('visitor', {})) for u in us} - {None}):8d}")
+    dev = Counter(_device_kind(u.get("visitor", {}).get("user_agent", "")) for u in ups)
+    tz = Counter(u.get("visitor", {}).get("device", {}).get("tz") or "?" for u in ups)
+    ver = Counter(u.get("pipeline_version") for u in ups)
+    if ups:
+        print("\ndevices:", ", ".join(f"{k} {v}" for k, v in dev.most_common()))
+        print("time zones:", ", ".join(f"{k} {v}" for k, v in tz.most_common(8)))
+        print("pipeline versions:", ", ".join(f"{k} {v}" for k, v in sorted(ver.items(), key=str)))
+    verdicts = Counter(v.get("verdict") for v in votes)
+    print(f"\nvotes: {len(votes)} ({verdicts.get('good', 0)} good, {verdicts.get('bad', 0)} bad)"
+          + (f"; {len(votes) / len(ups):.0%} of uploads get a vote" if ups else ""))
+    return 0
+
+
 def _cmd_audit(a) -> int:
     """Check the vision against the known-tile table on any photos, no labels needed:
     every tile identified by its number gets its vision reading compared with the
@@ -257,6 +320,12 @@ def main(argv: list[str] | None = None) -> int:
     au.add_argument("photos", nargs="+", help="photos or folders (e.g. downloaded feedback votes)")
     au.add_argument("-v", "--verbose", action="store_true", help="list every disagreement")
     au.set_defaults(fn=_cmd_audit)
+
+    st = sub.add_parser("stats", help="usage stats from the web app's saved uploads and votes")
+    st.add_argument("data_dir", nargs="?", default="/var/lib/sandcastles",
+                    help="the server's SANDCASTLES_DATA_DIR (or a local copy)")
+    st.add_argument("--days", type=int, default=14, help="how many recent days to list")
+    st.set_defaults(fn=_cmd_stats)
 
     a = p.parse_args(argv)
     return a.fn(a)

@@ -2,11 +2,13 @@
 
 Run locally with ``uv run --extra web sandcastles-web`` (port 8000), or behind a
 reverse proxy with ``sandcastles-web --host 127.0.0.1 --port 8090``.
-Photos are processed in memory and not stored, unless the user votes the result
-good or bad: then the photo (re-encoded, so EXIF and GPS data are dropped), the
-review image and a ``meta.json`` (verdict, the full reading, the code's git
-commit, config and library versions) are saved under
-``$SANDCASTLES_DATA_DIR/feedback/<id>/`` as training data.
+Every scored photo is saved as future training data under
+``$SANDCASTLES_DATA_DIR/uploads/<id>/``: the photo re-encoded (so EXIF and GPS
+data are dropped) and a ``meta.json`` with the reading and a rough, anonymous
+visitor fingerprint (see ``_visitor``). A good/bad vote also saves the photo, the
+review image and a fuller ``meta.json`` (verdict, the full reading, the code's git
+commit, config and library versions) under ``$SANDCASTLES_DATA_DIR/feedback/<id>/``.
+IP addresses are never written anywhere: only a salted one-way hash of one.
 """
 
 from __future__ import annotations
@@ -39,7 +41,10 @@ from .report import SUMMARY_HEIGHT, review_image, score_rows
 
 MAX_UPLOAD = 25 * 1024 * 1024
 MAX_FEEDBACK = 5000  # stop accepting votes past this many saved examples
-META_SCHEMA = 2  # bump when meta.json changes shape
+MAX_UPLOADS = 50_000  # stop saving scored photos past this many...
+MIN_FREE_BYTES = 2 * 1024**3  # ...or when the disk gets this close to full
+UPLOAD_SCHEMA = 1  # bump when uploads/<id>/meta.json changes shape
+META_SCHEMA = 3  # bump when meta.json changes shape
 DATA_DIR = Path(os.environ.get("SANDCASTLES_DATA_DIR", "feedback_data"))
 NO_CASTLE = ("I couldn't find a castle in that photo. Shoot from above, fill the frame, "
              "and keep the whole castle in view.")
@@ -69,14 +74,91 @@ def _run(img: np.ndarray) -> tuple[PipelineResult, bytes, float]:
         return res, out.getvalue(), (time.perf_counter() - t) * 1000
 
 
-def _score_bytes(data: bytes) -> dict:
+def _salt() -> bytes:
+    """A random secret kept beside the data, so IP hashes can't be reversed by
+    trying every address, yet stay stable across restarts."""
+    p = DATA_DIR / ".visitor_salt"
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(secrets.token_bytes(32))
+    return p.read_bytes()
+
+
+def _visitor(request: Request, client_id: str = "", session_id: str = "", device: str = "") -> dict:
+    """A rough, anonymous fingerprint for usage stats: the browser's own random id
+    (kept in its localStorage), this page load's id, a salted hash of IP + user
+    agent (groups visits when localStorage is cleared; the IP itself is never
+    stored), and device hints the page reports (screen, timezone, language)."""
+    ip = request.client.host if request.client else ""
+    ua = request.headers.get("user-agent", "")
+    salt = _salt()
+    try:
+        dev = json.loads(device) if device else {}
+        dev = {str(k)[:20]: (v if isinstance(v, int | float | bool) else str(v)[:60])
+               for k, v in dev.items()} if isinstance(dev, dict) else {}
+    except json.JSONDecodeError:
+        dev = {}
+    return {
+        "client_id": "".join(c for c in client_id if c.isalnum() or c == "-")[:40] or None,
+        "session_id": "".join(c for c in session_id if c.isalnum() or c == "-")[:40] or None,
+        "ip_ua_hash": hashlib.sha256(salt + ip.encode() + b"|" + ua.encode()).hexdigest()[:16],
+        "ip_hash": hashlib.sha256(salt + ip.encode()).hexdigest()[:16],
+        "user_agent": ua[:300],
+        "accept_language": request.headers.get("accept-language", "")[:100],
+        "device": dev,
+    }
+
+
+def _save_upload(data: bytes, img: np.ndarray, res: PipelineResult | None, error: str | None,
+                 ms: float | None, visitor: dict) -> str | None:
+    """Keep a scored photo as future training data. Never fails the request."""
+    try:
+        out_dir = DATA_DIR / "uploads"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        import shutil
+
+        if shutil.disk_usage(out_dir).free < MIN_FREE_BYTES:
+            return None
+        if sum(1 for _ in out_dir.iterdir()) >= MAX_UPLOADS:
+            return None
+        now = datetime.now(UTC)
+        uid = f"{now:%Y%m%d-%H%M%S}-{secrets.token_hex(3)}"
+        d = out_dir / uid
+        d.mkdir()
+        _, jpg = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, 92])  # drops EXIF/GPS
+        (d / "photo.jpg").write_bytes(jpg.tobytes())
+        meta = {
+            "schema": UPLOAD_SCHEMA,
+            "id": uid,
+            "received": now.isoformat(timespec="seconds"),
+            "pipeline_version": PIPELINE_VERSION,
+            "build": build_info().get("commit_short"),
+            "photo": {"upload_bytes": len(data), "upload_sha256": hashlib.sha256(data).hexdigest(),
+                      "width": img.shape[1], "height": img.shape[0]},
+            "processing_ms": round(ms) if ms is not None else None,
+            "error": error,
+            "total": res.score.total if res else None,
+            "result": res.to_dict() if res else None,
+            "visitor": visitor,
+        }
+        (d / "meta.json").write_text(json.dumps(meta, indent=1))
+        return uid
+    except Exception:  # noqa: BLE001 - saving is best effort; scoring must still answer
+        return None
+
+
+def _score_bytes(data: bytes, visitor: dict | None = None) -> dict:
     img = _decode(data)
     try:
-        res, review, _ = _run(img)
+        res, review, ms = _run(img)
     except Exception as e:  # lattice fit fails when no castle is visible
+        if visitor is not None:
+            _save_upload(data, img, None, f"{type(e).__name__}: {e}", None, visitor)
         raise HTTPException(422, NO_CASTLE) from e
+    upload_id = _save_upload(data, img, res, None, ms, visitor) if visitor is not None else None
     s = res.score
     return {
+        "upload_id": upload_id,
         "total": s.total,
         "parts": s.parts,
         "score_rows": [{"name": name, "detail": detail, "points": pts} for _, name, detail, pts in score_rows(s)],
@@ -195,14 +277,21 @@ async def api_feedback(
     reading: Annotated[str, Form(max_length=100_000)] = "",
     correct_total: Annotated[str, Form(max_length=8)] = "",
     note: Annotated[str, Form(max_length=2000)] = "",
+    upload_id: Annotated[str, Form(max_length=40)] = "",
+    client_id: Annotated[str, Form(max_length=60)] = "",
+    session_id: Annotated[str, Form(max_length=60)] = "",
+    device: Annotated[str, Form(max_length=2000)] = "",
 ) -> dict:
     if verdict not in ("good", "bad"):
         raise HTTPException(400, "verdict must be good or bad")
     data = await photo.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "That photo is too big (25 MB max).")
-    # No IP address or cookies: just enough to debug browser and camera quirks.
-    client = {"user_agent": request.headers.get("user-agent", "")[:300]}
+    # No raw IP address: the browser type for camera quirks, the scored upload this
+    # vote is about, and the same anonymous visitor fingerprint as uploads.
+    client = {"user_agent": request.headers.get("user-agent", "")[:300],
+              "upload_id": "".join(c for c in upload_id if c.isalnum() or c == "-") or None,
+              "visitor": _visitor(request, client_id, session_id, device)}
     photo_info = {
         "content_type": photo.content_type,
         "extension": Path(photo.filename or "").suffix.lower()[:10] or None,
@@ -219,11 +308,18 @@ def healthz() -> dict:
 
 
 @app.post("/api/score")
-async def api_score(photo: Annotated[UploadFile, File()]) -> dict:
+async def api_score(
+    request: Request,
+    photo: Annotated[UploadFile, File()],
+    client_id: Annotated[str, Form(max_length=60)] = "",
+    session_id: Annotated[str, Form(max_length=60)] = "",
+    device: Annotated[str, Form(max_length=2000)] = "",
+) -> dict:
     data = await photo.read(MAX_UPLOAD + 1)
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "That photo is too big (25 MB max).")
-    return await run_in_threadpool(_score_bytes, data)
+    visitor = _visitor(request, client_id, session_id, device)
+    return await run_in_threadpool(_score_bytes, data, visitor)
 
 
 @app.post("/api/steps")
@@ -241,7 +337,8 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--host", default="0.0.0.0")
     p.add_argument("--port", type=int, default=8000)
     a = p.parse_args(argv)
-    # No access log: it would record visitor IP addresses, which we promise not to keep.
+    # No access log: it would record visitor IP addresses, which we promise not to keep
+    # (uploads keep only a salted hash).
     uvicorn.run(app, host=a.host, port=a.port, proxy_headers=True, workers=1, access_log=False)
 
 

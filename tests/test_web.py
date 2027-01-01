@@ -11,6 +11,14 @@ FIX = Path(__file__).parent / "fixtures"
 client = TestClient(app)
 
 
+@pytest.fixture(autouse=True)
+def _data_dir(tmp_path, monkeypatch):
+    """Every test writes uploads and votes to its own temp folder, never the repo."""
+    from sandcastles import web
+
+    monkeypatch.setattr(web, "DATA_DIR", tmp_path)
+
+
 def test_index():
     r = client.get("/")
     assert r.status_code == 200 and "Sandcastles scorer" in r.text
@@ -69,8 +77,11 @@ def test_feedback_saves_photo_reading_and_provenance(tmp_path, monkeypatch):
     assert m["photo"]["extension"] == ".jpg" and m["photo"]["upload_bytes"] == len(raw)
     assert m["result"]["total"] == 61 and len(m["result"]["tiles"]) == 16
     assert m["result"]["tiles"][0]["detections"] and m["result"]["window_rows"]
-    assert m["client"] == {"user_agent": "test-agent", "reading": {"total": 61, "build": "abc1234"},
+    visitor = m["client"].pop("visitor")
+    assert m["client"] == {"user_agent": "test-agent", "upload_id": None,
+                           "reading": {"total": 61, "build": "abc1234"},
                            "build": "abc1234", "matches_server": True}
+    assert visitor["user_agent"] == "test-agent" and len(visitor["ip_ua_hash"]) == 16
     assert m["error"] is None and m["processing_ms"] > 0
 
 
@@ -137,3 +148,46 @@ def test_debug_read_matches_plain_read():
 
     r = CastleReader()
     assert r.read(str(FIX / "castle_01.jpg"), debug=True).to_dict() == r.read(str(FIX / "castle_01.jpg")).to_dict()
+
+
+def test_score_saves_upload_with_anonymous_visitor(tmp_path):
+    import json
+
+    raw = (FIX / "castle_02.jpg").read_bytes()
+    r = client.post("/api/score", files={"photo": ("c.jpg", raw, "image/jpeg")},
+                    data={"client_id": "abc-123", "session_id": "s1",
+                          "device": json.dumps({"screen": "390x844", "tz": "America/New_York"})},
+                    headers={"user-agent": "Mozilla/5.0 (iPhone)"})
+    assert r.status_code == 200
+    uid = r.json()["upload_id"]
+    d = tmp_path / "uploads" / uid
+    assert (d / "photo.jpg").stat().st_size > 0
+    text = (d / "meta.json").read_text()
+    m = json.loads(text)
+    assert m["total"] == 50 and m["result"]["total"] == 50 and m["error"] is None
+    v = m["visitor"]
+    assert (v["client_id"], v["session_id"], v["device"]["tz"]) == ("abc-123", "s1", "America/New_York")
+    assert "testclient" not in text  # the raw client address is never written, only hashed
+
+
+def test_unreadable_upload_is_kept_too(tmp_path):
+    import json
+
+    import cv2
+    import numpy as np
+
+    _, buf = cv2.imencode(".jpg", np.full((600, 800, 3), 90, np.uint8))
+    assert client.post("/api/score", files={"photo": ("b.jpg", buf.tobytes(), "image/jpeg")}).status_code == 422
+    (d,) = (tmp_path / "uploads").iterdir()
+    assert json.loads((d / "meta.json").read_text())["error"]
+
+
+def test_stats_counts_visitors(tmp_path, capsys):
+    from sandcastles.cli import main
+
+    for cid in ("a", "a", "b"):
+        with open(FIX / "castle_02.jpg", "rb") as f:
+            client.post("/api/score", files={"photo": ("c.jpg", f, "image/jpeg")}, data={"client_id": cid})
+    assert main(["stats", str(tmp_path)]) == 0
+    out = capsys.readouterr().out
+    assert "uploads: 3 (3 scored" in out and "distinct visitors: 2" in out
