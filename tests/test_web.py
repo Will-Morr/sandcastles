@@ -117,3 +117,20 @@ def test_feedback_rejects_bad_verdict(tmp_path, monkeypatch):
     with open(FIX / "castle_01.jpg", "rb") as f:
         r = client.post("/api/feedback", files={"photo": ("c.jpg", f, "image/jpeg")}, data={"verdict": "meh"})
     assert r.status_code == 400
+
+
+def test_steps_show_each_stage():
+    with open(FIX / "castle_02.jpg", "rb") as f:
+        r = client.post("/api/steps", files={"photo": ("castle_02.jpg", f, "image/jpeg")})
+    assert r.status_code == 200
+    d = r.json()
+    assert d["total"] == 50
+    assert [s["key"] for s in d["steps"]] == ["mask", "grid", "cells", "upright", "features", "windows", "detections"]
+    assert all(s["image"].startswith("data:image/jpeg;base64,") and s["title"] and s["caption"] for s in d["steps"])
+
+
+def test_debug_read_matches_plain_read():
+    from sandcastles.pipeline import CastleReader
+
+    r = CastleReader()
+    assert r.read(str(FIX / "castle_01.jpg"), debug=True).to_dict() == r.read(str(FIX / "castle_01.jpg")).to_dict()

@@ -49,6 +49,19 @@
   #badForm button { margin-top:12px; }
   #thanks { display:none; margin:0; font-weight:600; }
   #error { display:none; background:#ffe6df; color:#7a2410; border-radius:14px; padding:16px 18px; margin:0 0 18px; font-size:20px; }
+  details.steps { margin-top:16px; padding:0; }
+  details.steps > summary { list-style:none; cursor:pointer; padding:22px; min-height:68px; font-size:22px; font-weight:700;
+         display:flex; align-items:center; justify-content:space-between; gap:12px; border-radius:20px; }
+  details.steps > summary::-webkit-details-marker { display:none; }
+  details.steps > summary::after { content:"▾"; font-size:26px; transition:transform .2s; }
+  details.steps[open] > summary::after { transform:rotate(180deg); }
+  details.steps > summary:focus-visible { outline:3px solid var(--ink); outline-offset:2px; }
+  #stepsBody { padding:0 22px 22px; }
+  #stepsBody .step { margin:0 0 26px; }
+  #stepsBody h3 { font-size:21px; margin:0 0 4px; }
+  #stepsBody p { margin:0 0 10px; color:var(--muted); font-size:17px; }
+  #stepsBody img { width:100%; height:auto; border-radius:10px; display:block; background:#28333d; cursor:zoom-in; }
+  #stepsStatus { color:var(--muted); font-size:18px; margin:0 0 12px; }
   footer { margin-top:32px; font-size:16px; color:var(--muted); text-align:center; }
   #viewer { display:none; position:fixed; inset:0; z-index:10; background:#0b1620; touch-action:none;
              overflow:hidden; user-select:none; -webkit-user-select:none; }
@@ -99,6 +112,10 @@
         <button class="secondary" id="again">Score another</button>
       </div>
     </div>
+    <details class="card steps" id="steps">
+      <summary>Show computer vision steps</summary>
+      <div id="stepsBody"><p id="stepsStatus"></p><div id="stepsList"></div></div>
+    </details>
     <div class="card feedback" id="feedback">
       <h2>Was this score right?</h2>
       <p>Upload this image as good or bad training data for future reference.</p>
@@ -160,12 +177,50 @@ document.querySelectorAll("[data-photo]").forEach((input) => input.addEventListe
     photoFile = file;
     lastReading = { total: data.total, parts: data.parts, counts: data.counts, castle: data.castle, build: data.build };
     resetFeedback();
+    resetSteps();
     show("result");
     window.scrollTo({ top: 0, behavior: "smooth" });
   } catch (e) {
     fail("Couldn't reach the scorer. Check your connection and try again.");
   }
 }));
+
+// ---- computer vision steps: fetched only when the panel is opened ----
+let stepsFor = null;
+function resetSteps() {
+  stepsFor = null;
+  $("steps").open = false;
+  $("stepsList").replaceChildren();
+  $("stepsStatus").textContent = "";
+}
+$("steps").addEventListener("toggle", async () => {
+  if (!$("steps").open || !photoFile || stepsFor === photoFile) return;
+  const file = (stepsFor = photoFile);
+  $("stepsStatus").textContent = "Rendering the intermediate steps…";
+  const body = new FormData();
+  body.append("photo", file);
+  try {
+    const r = await fetch("api/steps", { method: "POST", body });
+    const data = await r.json().catch(() => ({}));
+    if (file !== photoFile) return;
+    if (!r.ok) { stepsFor = null; $("stepsStatus").textContent = data.detail || `Couldn't render the steps (${r.status}).`; return; }
+    $("stepsStatus").textContent = "How the photo was read, stage by stage. Tap any picture to zoom.";
+    $("stepsList").replaceChildren(...data.steps.map((st) => {
+      const div = document.createElement("div");
+      div.className = "step";
+      const h = document.createElement("h3"); h.textContent = st.title;
+      const p = document.createElement("p"); p.textContent = st.caption;
+      const img = document.createElement("img");
+      img.src = st.image; img.alt = st.title; img.loading = "lazy";
+      img.addEventListener("click", () => openViewer(st.image, st.title));
+      div.append(h, p, img);
+      return div;
+    }));
+  } catch (e) {
+    stepsFor = null;
+    $("stepsStatus").textContent = "Couldn't reach the scorer. Close and reopen to try again.";
+  }
+});
 
 function resetFeedback() {
   $("voteButtons").style.display = "";
@@ -231,9 +286,14 @@ function fitView() {
   vs.fit = Math.min(innerWidth / vimg.naturalWidth, innerHeight / vimg.naturalHeight);
   vs.scale = vs.fit; vs.x = 0; vs.y = 0; clampView();
 }
-function openViewer() {
-  if (!$("review").src) return;
-  vimg.src = $("review").src;
+let viewerReturn = null;
+function openViewer(src, label) {
+  if (typeof src !== "string") src = $("review").src, label = "Score breakdown, full screen";
+  if (!src) return;
+  viewerReturn = document.activeElement;
+  vimg.onload = null;
+  vimg.src = src;
+  vimg.alt = label;
   viewer.classList.add("open");
   document.body.style.overflow = "hidden";
   history.pushState({ viewer: true }, "");
@@ -246,7 +306,7 @@ function closeViewer(fromHistory) {
   document.body.style.overflow = "";
   pointers.clear(); pinch = drag = null;
   if (!fromHistory && history.state && history.state.viewer) history.back();
-  $("review").focus?.();
+  (viewerReturn || $("review")).focus?.();
 }
 $("review").addEventListener("click", openViewer);
 $("viewerClose").addEventListener("click", (e) => { e.stopPropagation(); closeViewer(false); });

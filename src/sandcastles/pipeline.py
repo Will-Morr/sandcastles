@@ -42,6 +42,9 @@ class PipelineResult:
     image: np.ndarray  # working-resolution input
     up: tuple[int, int]
     info: dict = field(default_factory=dict)
+    # Intermediate stages, kept only when read(..., debug=True): tile mask,
+    # clean square blobs, fitted lattice, occupied cells and their corners.
+    debug: dict | None = field(default=None, repr=False)
 
     def to_dict(self) -> dict:
         """Everything the pipeline decided, JSON-ready: score breakdown, castle,
@@ -97,7 +100,7 @@ class CastleReader:
         self.cfg = config or VisionConfig()
         self.tile_reader = TileReader(self.cfg)
 
-    def read(self, image) -> PipelineResult:
+    def read(self, image, debug: bool = False) -> PipelineResult:
         cfg = self.cfg
         img = load_image(image)
         # Normalise resolution so pixel-sized filters behave the same on any photo.
@@ -125,7 +128,7 @@ class CastleReader:
             if row > 4 or col > 4:
                 continue  # outside a legal castle: stray detection
             upright = np.ascontiguousarray(np.rot90(crops[c], k))
-            rd = self.tile_reader.read(upright)
+            rd = self.tile_reader.read(upright, debug=debug)
             castle[row, col] = Tile(
                 sky=rd.sky, lo=rd.lo, hi=rd.hi, stars=rd.stars,
                 shells=rd.shells, shovels=rd.shovels, buckets=rd.buckets, birds=rd.birds,
@@ -134,7 +137,10 @@ class CastleReader:
 
         _mark_starter(castle)
         info = {"tiles_found": len(results), "clean_blobs": len(blobs), "tile_px": round(lat.side), **orient_info}
-        return PipelineResult(castle, score(castle), results, img, up, info)
+        dbg = None
+        if debug:
+            dbg = {"mask": mask, "blobs": blobs, "lattice": lat, "cells": cells, "quads": quads}
+        return PipelineResult(castle, score(castle), results, img, up, info, dbg)
 
 
 def _mark_starter(castle: Castle) -> None:

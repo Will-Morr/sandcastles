@@ -33,6 +33,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse
 
 from .buildinfo import build_info, runtime_info
+from .debug import steps as debug_steps
 from .pipeline import CastleReader, PipelineResult
 from .report import review_image
 
@@ -85,6 +86,24 @@ def _score_bytes(data: bytes) -> dict:
         "build": build_info().get("commit_short"),
         "review": "data:image/jpeg;base64," + base64.b64encode(review).decode(),
     }
+
+
+def _jpeg_url(img: np.ndarray, quality: int = 82) -> str:
+    _, buf = cv2.imencode(".jpg", img, [cv2.IMWRITE_JPEG_QUALITY, quality])
+    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode()
+
+
+def _steps_bytes(data: bytes) -> dict:
+    """The pipeline's intermediate stages as images, for the page's 'how it read this' panel."""
+    img = _decode(data)
+    with _lock:
+        try:
+            res = _reader.read(img, debug=True)
+        except Exception as e:  # lattice fit fails when no castle is visible
+            raise HTTPException(422, NO_CASTLE) from e
+        out = [{"key": k, "title": t, "caption": cap, "image": _jpeg_url(im)}
+               for k, t, cap, im in debug_steps(res)]
+    return {"total": res.score.total, "build": build_info().get("commit_short"), "info": res.info, "steps": out}
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -201,6 +220,14 @@ async def api_score(photo: Annotated[UploadFile, File()]) -> dict:
     if len(data) > MAX_UPLOAD:
         raise HTTPException(413, "That photo is too big (25 MB max).")
     return await run_in_threadpool(_score_bytes, data)
+
+
+@app.post("/api/steps")
+async def api_steps(photo: Annotated[UploadFile, File()]) -> dict:
+    data = await photo.read(MAX_UPLOAD + 1)
+    if len(data) > MAX_UPLOAD:
+        raise HTTPException(413, "That photo is too big (25 MB max).")
+    return await run_in_threadpool(_steps_bytes, data)
 
 
 def main(argv: list[str] | None = None) -> None:

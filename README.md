@@ -68,6 +68,19 @@ sandcastles.example.com {
 
 Shoot from roughly overhead, from any side of the table: the pipeline works out which way is up. Get the whole castle in frame, on a darker surface than the tiles, with even light. Ordinary phone resolution and JPEG quality are plenty.
 
+### Computer vision steps
+
+Under the score, **Show computer vision steps** opens a panel with an image for each stage of the pipeline:
+1. tile mask
+2. square tiles and the fitted grid
+3. occupied cells and which way is up
+4. rectified tiles
+5. colour features
+6. window slots
+7. final reading
+
+It posts the photo again to `/api/steps`, which runs `CastleReader.read(img, debug=True)` and renders `sandcastles.debug.steps`. Use it to see which stage went wrong on a bad read.
+
 ## Scoring rules
 
 These come from the printed scoring card and the rulebook (pp. 9-12), and are implemented in `src/sandcastles/scoring.py`:

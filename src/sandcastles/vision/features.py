@@ -37,6 +37,8 @@ class TileReading:
     buckets: int
     birds: int
     detections: list[Detection] = field(default_factory=list)
+    # Intermediate masks, kept only when read(..., debug=True).
+    masks: dict[str, np.ndarray] | None = field(default=None, repr=False, compare=False)
 
 
 @dataclass
@@ -126,7 +128,7 @@ class TileReader:
     def __init__(self, cfg: VisionConfig):
         self.cfg = cfg
 
-    def read(self, tile: np.ndarray) -> TileReading:
+    def read(self, tile: np.ndarray, debug: bool = False) -> TileReading:
         cfg = self.cfg
         n = tile.shape[0]
         area = n * n
@@ -155,8 +157,10 @@ class TileReader:
         white = cv2.inRange(hsv, (0, 0, 205), (180, 60, 255)) | cv2.inRange(
             hsv, (0, 0, cfg.bright_white_min_v), (180, cfg.bright_white_max_s, 255))
         yellow_solid = []  # convex yellow blobs: golden shell halves, not stars
+        star_masks = {}
         for color, ranges in cfg.star_hsv.items():
-            for b in _blobs(in_ranges(hsv, ranges), min_star, close):
+            star_masks[color] = in_ranges(hsv, ranges)
+            for b in _blobs(star_masks[color], min_star, close):
                 spiky = b.spikes >= cfg.min_star_spikes or b.solidity <= cfg.max_star_solidity
                 if not spiky:
                     if color == "yellow":
@@ -180,7 +184,8 @@ class TileReader:
         # Shovels first: the "2" on a shovel has a lavender outline that would
         # otherwise look like a shell.
         h_chan = hsv[:, :, 0]
-        for b in _blobs(with_digit(in_ranges(hsv, cfg.shovel_hsv)), min_star, close):
+        shovel_mask = in_ranges(hsv, cfg.shovel_hsv)
+        for b in _blobs(with_digit(shovel_mask), min_star, close):
             if b.solidity < cfg.min_shovel_solidity or any(_inside(b.centroid, t, pad=4) for t in taken):
                 continue
             bm = b.mask > 0
@@ -243,6 +248,7 @@ class TileReader:
 
         # ---- windows ------------------------------------------------------------
         wmask = in_ranges(hsv, self._window_ranges(hsv))
+        wmask_raw = wmask.copy() if debug else None
         # Drop big amber shapes (the starter tile's door) and anything under a symbol.
         for b in _blobs(wmask, cfg.max_window_area * area):
             wmask[b.mask > 0] = 0
@@ -264,8 +270,15 @@ class TileReader:
 
         # ---- birds ----------------------------------------------------------------
         birds = 0
+        bird_mask = np.zeros_like(sky_mask)
         if is_sky:
-            birds = self._birds(hsv, sky_mask, dets)
+            birds, bird_mask = self._birds(hsv, sky_mask, dets)
+
+        masks = None
+        if debug:
+            masks = {"sky": sky_mask, "white": white, "windows_raw": wmask_raw, "windows": wmask,
+                     "lavender": lav_raw, "shovel": shovel_mask, "birds": bird_mask,
+                     **{f"star:{k}": v for k, v in star_masks.items()}}
 
         return TileReading(
             sky=is_sky,
@@ -279,6 +292,7 @@ class TileReader:
             buckets=buckets,
             birds=birds,
             detections=dets,
+            masks=masks,
         )
 
     def _window_ranges(self, hsv: np.ndarray) -> list:
@@ -293,7 +307,7 @@ class TileReader:
         floor = int(np.clip(np.median(s[sand]) + cfg.window_rel_s, cfg.window_min_s, cfg.window_hsv[0][0][1]))
         return [((lo[0], min(lo[1], floor), lo[2]), hi) for lo, hi in cfg.window_hsv]
 
-    def _birds(self, hsv: np.ndarray, sky_mask: np.ndarray, dets: list[Detection]) -> int:
+    def _birds(self, hsv: np.ndarray, sky_mask: np.ndarray, dets: list[Detection]) -> tuple[int, np.ndarray]:
         """Birds and clouds are both white on the sky. Clouds are smooth,
         convex shapes; a bird's wings make a blob with a low hull fill."""
         cfg = self.cfg
@@ -301,7 +315,7 @@ class TileReader:
         _, s, v = cv2.split(hsv)
         sky = sky_mask > 0
         if not sky.any():
-            return 0
+            return 0, np.zeros_like(sky_mask)
         ms, mv = np.median(s[sky]), np.median(v[sky])
         # Only look above the battlements: the last mostly-sky row.
         rows = np.where(sky.mean(1) > 0.5)[0]
@@ -328,4 +342,4 @@ class TileReader:
                 if p.solidity < cfg.cloud_min_solidity:
                     count += 1
                     dets.append(Detection("bird", p.box, round(p.solidity, 2)))
-        return count
+        return count, white
