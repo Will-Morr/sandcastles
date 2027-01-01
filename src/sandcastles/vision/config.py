@@ -68,6 +68,8 @@ class VisionConfig:
     use_tile_table: bool = True
     tile_number_max_dist: float = 5.0  # worst glyph distance for a number to count at all
     tile_number_sure_dist: float = 2.5  # ...to be trusted without the appearance match
+    look_only_min_similarity: float = 0.7  # with no number read: appearance match this close...
+    look_only_min_margin: float = 0.2  # ...and this far ahead of the runner-up identifies the tile
     wingtip_fallback: bool = True  # count birds by black wing tips when no white bird shape is found
     wingtip_max_birds: int = 3
     yellow_rel_h: int = 5  # yellow starfish: hue at least this far above the tile's sand...

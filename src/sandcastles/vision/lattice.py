@@ -61,14 +61,19 @@ def square_blobs(mask: np.ndarray, cfg: VisionConfig) -> list[Blob]:
     return out
 
 
-def _cluster_1d(vals: np.ndarray, gap: float) -> np.ndarray:
-    """Label sorted-order clusters of 1-D values separated by > gap."""
+def _cluster_1d(vals: np.ndarray, side: float) -> np.ndarray:
+    """Lattice index of each 1-D value: sorted values more than half a tile
+    apart start a new cluster, and a gap several tiles wide (a row or column
+    with no clean tile in it) skips that many indices, so the rows either
+    side of it aren't fitted as neighbours."""
     order = np.argsort(vals)
     labels = np.empty(len(vals), int)
     k = 0
     for i, idx in enumerate(order):
-        if i and vals[idx] - vals[order[i - 1]] > gap:
-            k += 1
+        if i:
+            d = vals[idx] - vals[order[i - 1]]
+            if d > side * 0.5:
+                k += max(1, round(d / side))
         labels[idx] = k
     return labels
 
@@ -100,8 +105,8 @@ def fit_lattice(blobs: list[Blob]) -> Lattice:
     rot = np.array([[np.cos(ang), np.sin(ang)], [-np.sin(ang), np.cos(ang)]])
     pts = np.array([b.center for b in blobs])
     p = pts @ rot.T  # de-rotated so lattice axes ~ image axes
-    u = _cluster_1d(p[:, 0], side * 0.5)
-    v = _cluster_1d(p[:, 1], side * 0.5)
+    u = _cluster_1d(p[:, 0], side)
+    v = _cluster_1d(p[:, 1], side)
     src = np.stack([u, v], 1).astype(np.float64)
     H, _ = cv2.findHomography(src, pts.astype(np.float64), cv2.RANSAC, side * 0.15)
     if H is None:
@@ -130,25 +135,45 @@ def _poly_counts(mask: np.ndarray, pts: np.ndarray, thickness: int = 0) -> tuple
     return cv2.countNonZero(m), cv2.countNonZero(roi & m)
 
 
+def _cell_filled(mask: np.ndarray, lat: Lattice, u: int, v: int, cfg: VisionConfig) -> bool:
+    fills = []
+    for du in (-0.22, 0.22):
+        for dv in (-0.22, 0.22):
+            d = 0.18
+            q = lat.to_image([(u + du - d, v + dv - d), (u + du + d, v + dv - d),
+                              (u + du + d, v + dv + d), (u + du - d, v + dv + d)])
+            area, hit = _poly_counts(mask, q.astype(np.int32))
+            fills.append(hit / area if area else 0.0)
+    return min(fills) >= cfg.min_cell_fill
+
+
 def occupied_cells(mask: np.ndarray, lat: Lattice, cfg: VisionConfig) -> list[tuple[int, int]]:
     """Cells (u, v) that are mostly tile in each of their four quadrants.
     Searches one cell beyond the clean tiles so odd-shaped tiles (the
     starter) are found, while a thin attached piece (the starter's base tab)
-    covering only part of a cell is not mistaken for a tile."""
-    cells = []
-    for u in range(lat.u_range[0] - 1, lat.u_range[1] + 2):
-        for v in range(lat.v_range[0] - 1, lat.v_range[1] + 2):
-            fills = []
-            for du in (-0.22, 0.22):
-                for dv in (-0.22, 0.22):
-                    d = 0.18
-                    q = lat.to_image([(u + du - d, v + dv - d), (u + du + d, v + dv - d),
-                                      (u + du + d, v + dv + d), (u + du - d, v + dv + d)])
-                    area, hit = _poly_counts(mask, q.astype(np.int32))
-                    fills.append(hit / area if area else 0.0)
-            if min(fills) >= cfg.min_cell_fill:
-                cells.append((u, v))
-    return cells
+    covering only part of a cell is not mistaken for a tile. Then grows from
+    the found cells to their neighbours, so a tile hanging two or more cells
+    past the clean ones (when few tiles came out clean) is still found. The
+    growth stops at a 5x5 castle's extent."""
+    seen: set[tuple[int, int]] = set()
+    cells: set[tuple[int, int]] = set()
+    todo = [(u, v) for u in range(lat.u_range[0] - 1, lat.u_range[1] + 2)
+            for v in range(lat.v_range[0] - 1, lat.v_range[1] + 2)]
+    while todo:
+        c = todo.pop()
+        if c in seen:
+            continue
+        seen.add(c)
+        if cells:
+            us = [x[0] for x in cells] + [c[0]]
+            vs = [x[1] for x in cells] + [c[1]]
+            if max(us) - min(us) > 4 or max(vs) - min(vs) > 4:
+                continue
+        if _cell_filled(mask, lat, *c, cfg):
+            cells.add(c)
+            u, v = c
+            todo += [(u + 1, v), (u - 1, v), (u, v + 1), (u, v - 1)]
+    return sorted(cells)
 
 
 def tile_quad(lat: Lattice, u: int, v: int, blobs: list[Blob], cfg: VisionConfig, mask: np.ndarray | None = None) -> np.ndarray:

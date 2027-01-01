@@ -125,3 +125,13 @@ def test_unknown_tiles_fall_back_to_vision():
         tiledb.HOLDOUT.clear()
     assert all(c.source == "vision" for c in res.cells)
     assert res.score.total > 0
+
+
+def test_lattice_skips_empty_rows():
+    import numpy as np
+
+    from sandcastles.vision.lattice import _cluster_1d
+
+    # rows at 0, 1 tile, (no clean tile in row 2), 3, 4 tiles of side 80
+    vals = np.array([0.0, 81.0, 242.0, 318.0])
+    assert list(_cluster_1d(vals, 80.0)) == [0, 1, 3, 4]

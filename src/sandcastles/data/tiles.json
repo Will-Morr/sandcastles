@@ -1,5 +1,24 @@
 {
  "note": "Known tile contents by printed number, from hand-labelled photos. Rebuilt by tools/build_tile_db.py; sky tiles' windows are in lo.",
+ "starter": {
+  "tile": {
+   "lo": 2,
+   "hi": 2
+  },
+  "castles": [
+   "castle_01",
+   "castle_03",
+   "castle_04",
+   "20261231-235740-124b9d",
+   "board_a",
+   "20270101-003033-c87b74",
+   "20270101-003107-b7ba26",
+   "20270101-003303-cbedc9",
+   "20270101-005052-0afe8f",
+   "20270101-005215-8b37f9",
+   "castle_02"
+  ]
+ },
  "tiles": {
   "1": {
    "tile": {

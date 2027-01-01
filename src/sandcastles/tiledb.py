@@ -44,8 +44,7 @@ def appearance(tile: np.ndarray) -> np.ndarray:
 
 @cache
 def _table() -> dict[int, dict]:
-    raw = json.loads(files("sandcastles.data").joinpath("tiles.json").read_text())
-    return {int(k): v for k, v in raw["tiles"].items()}
+    return {int(k): v for k, v in _table_raw()["tiles"].items()}
 
 
 @cache
@@ -61,6 +60,19 @@ def lookup(number: int) -> Tile | None:
     if e is None or not (set(e["castles"]) - HOLDOUT):
         return None
     return Tile.from_dict({**e["tile"], "number": number})
+
+
+def starter() -> Tile | None:
+    """The starting tile's contents (unnumbered, the same in every game)."""
+    e = _table_raw().get("starter")
+    if e is None or not (set(e["castles"]) - HOLDOUT):
+        return None
+    return Tile.from_dict({**e["tile"], "starter": True})
+
+
+@cache
+def _table_raw() -> dict:
+    return json.loads(files("sandcastles.data").joinpath("tiles.json").read_text())
 
 
 @dataclass

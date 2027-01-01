@@ -21,7 +21,7 @@ from .model import Castle, Tile
 
 # Bump when readings can change (vision code, config defaults or scoring rules),
 # and note it in the README's changelog. Shown on the website and saved with votes.
-PIPELINE_VERSION = "0.7.0"
+PIPELINE_VERSION = "0.7.1"
 from .scoring import Score, score
 from .vision import lattice as L
 from .vision.config import VisionConfig
@@ -154,6 +154,13 @@ class CastleReader:
         if cfg.use_tile_table:
             self._identify(img, k, results, castle)
         _mark_starter(castle)
+        if cfg.use_tile_table:
+            starter = tiledb.starter()
+            for cr in results:
+                t = castle[cr.row, cr.col]
+                if t is not None and t.starter and starter is not None:
+                    castle[cr.row, cr.col] = starter  # one starter tile per game, always the same
+                    cr.source = "table"
         info = {"tiles_found": len(results), "clean_blobs": len(blobs), "tile_px": round(lat.side), **orient_info}
         dbg = None
         if debug:
@@ -169,8 +176,17 @@ class CastleReader:
             tn = read_number(img, cr.quad, k, max_dist=cfg.tile_number_max_dist)
             cr.number, cr.number_dist = tn.value, tn.dist
             cr.look = tiledb.match(cr.image)
+            # The printed number is the strong prior: it decides when the look agrees or it
+            # is read very clearly. The look decides alone only when no number could be
+            # read at all (covered, blurred) and the look is a clear, well-separated match;
+            # it never overrides a number. (Also accepting merely clear numbers that name a
+            # known tile was tried: misreads then land on other known tiles, and
+            # unseen-castle error went up by half.)
             if tn.value is not None and (tn.value == cr.look.number or tn.dist <= cfg.tile_number_sure_dist):
                 cr.tile_id = tn.value
+            elif (tn.value is None and cr.look.similarity >= cfg.look_only_min_similarity
+                  and cr.look.margin >= cfg.look_only_min_margin):
+                cr.tile_id = cr.look.number
         ids = [cr.tile_id for cr in results if cr.tile_id is not None]
         for cr in results:
             if cr.tile_id is None:
@@ -179,7 +195,9 @@ class CastleReader:
                 cr.tile_id = None  # two tiles can't share a number: trust neither
                 continue
             known = tiledb.lookup(cr.tile_id)
-            if known is not None and known.sky == cr.reading.sky:
+            if known is not None:
+                # Trusted over the vision, even on sky: sky tiles mostly covered by a
+                # sandcastle or pyramid read as sand.
                 castle[cr.row, cr.col] = known
                 cr.source = "table"
             else:

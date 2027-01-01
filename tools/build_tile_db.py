@@ -46,9 +46,21 @@ def main() -> int:
     if votes_dir:  # a local copy of the live votes: <id>/photo.jpg
         pairs += labelled_votes(ROOT / "labels/votes", votes_dir)
     table: dict[int, dict] = {}
+    starter: dict | None = None
     for label in sorted({lab for _, lab in pairs} | set(vote_labels)):
         cid = castle_id(label)
         for r, c, t in Castle.load(label).tiles():
+            if t.starter:
+                d = t.to_dict()
+                tile = {k: d[k] for k in CONTENT if k in d}
+                if starter is None:
+                    starter = {"tile": tile, "castles": []}
+                if starter["tile"] != tile:
+                    print(f"CONFLICT starter: {starter['tile']} vs {tile} ({label.name})")
+                    return 1
+                if cid not in starter["castles"]:
+                    starter["castles"].append(cid)
+                continue
             if t.number is None:
                 continue
             d = t.to_dict()
@@ -64,6 +76,7 @@ def main() -> int:
     DATA.joinpath("tiles.json").write_text(json.dumps(
         {"note": "Known tile contents by printed number, from hand-labelled photos. "
                  "Rebuilt by tools/build_tile_db.py; sky tiles' windows are in lo.",
+         "starter": starter,
          "tiles": {str(k): table[k] for k in sorted(table)}}, indent=1) + "\n")
 
     reader = CastleReader()

@@ -155,7 +155,8 @@ Every threshold is in `vision/config.py` (`VisionConfig`) and can be overridden 
 `tests/fixtures/multiview/` holds 14 photos of three more castles, each taken from several angles, with one label file per castle (`board_a.json` etc.). Every photo of a castle should score the same, but they don't yet. Run `uv run sandcastles eval tests/fixtures/multiview` to see the misses:
 - Board C (true total 45) reads exactly on 3 of 6 photos.
 - Boards A and B vary by several points between photos.
-- A far-away shot (`board_b_2`) finds only a few tiles.
+
+With the known-tile table (the normal mode), all 14 read exactly, as do the 4 fixtures and the 18 labelled votes. The misses above are the honest figures, with each castle left out of the table.
 
 `test_multiview_ratchet` stops the count of exact reads and the total error (with `--holdout`) from getting worse.
 
@@ -169,6 +170,12 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.7.1**
+  - Every known photo now reads exactly when its tiles are in the table: 4 fixtures, 14 multi-view photos and 18 labelled votes, 36 of 36.
+  - Grid fit: a row or column with no cleanly separated tile no longer halves the grid spacing. This fixes the far-away `board_b_2`.
+  - Tiles are now searched outward from the ones already found, so a tile two cells past the clean ones is still found.
+  - The printed number stays the deciding evidence. Appearance alone identifies a tile only when no number could be read and the match is clear; on unseen castles that made no mistakes.
+  - The table's contents are trusted even when the vision's sky call disagrees (pyramid art covers most of tiles 6 and 7). The starter tile takes its windows from the table too.
 - **0.7.0**
   - 18 live votes were hand-labelled (7 castles) by sub-agents, following a written schema. The labels are in `labels/votes/`; the photos stay private on the server.
   - The known-tile table now has 83 tiles.
