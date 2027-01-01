@@ -150,7 +150,7 @@ Every threshold is in `vision/config.py` (`VisionConfig`) and can be overridden 
 
 ## Accuracy
 
-`tests/fixtures/` holds four hand-labelled photos with 69 tiles between them. Two came from live "bad" votes, on a dark table in warm light. Check them all with `uv run sandcastles eval`, which lists every tile that differs from its labels. castle_01, 02 and 04 are read exactly. castle_03 still misses a small golden shell and two birds on odd-shaped sky tiles. castle_01 and 02 stay correct when rotated 90/180/270°, tilted, scaled 0.5×–1.5×, made ±15% brighter or darker, or saved as JPEG at quality 75. Heavy JPEG compression (quality 50) loses the small symbols.
+`tests/fixtures/` holds seven hand-labelled photos with 117 tiles between them. Two came from live "bad" votes, on a dark table in warm light, and three (`castle_05`–`07`) were sent by a player. Check them all with `uv run sandcastles eval`, which lists every tile that differs from its labels. castle_01, 02 and 04 are read exactly. castle_03 still misses a small golden shell and two birds on odd-shaped sky tiles. castle_01 and 02 stay correct when rotated 90/180/270°, tilted, scaled 0.5×–1.5×, made ±15% brighter or darker, or saved as JPEG at quality 75. Heavy JPEG compression (quality 50) loses the small symbols.
 
 `tests/fixtures/multiview/` holds 14 photos of three more castles, each taken from several angles, with one label file per castle (`board_a.json` etc.). Every photo of a castle should score the same, but they don't yet. Run `uv run sandcastles eval tests/fixtures/multiview` to see the misses:
 - Board C (true total 45) reads exactly on 3 of 6 photos.
@@ -170,6 +170,14 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.8.0**
+  - The known-tile table has 89 of the 90 numbered tiles; only tile 25 hasn't been photographed yet. Added 3 castles the player photographed (`castle_05`–`07`) and 6 more labelled votes, all labelled by sub-agents.
+  - Identification:
+    - A weakly read number no longer blocks a clear appearance match. This helps blurry and sideways shots.
+    - A near-certain appearance match can overrule a clearly read number. That happened once in 290 clear reads: a clear "88" that was really 83.
+    - When two tiles claim one number, the one that also looks like that tile keeps it.
+  - With the table, all 45 known photos have the right total. One tile in a blurry vote has its windows split wrongly between rows, which doesn't change the score.
+  - Honest results, with each castle left out of everything learned: fixtures 6 of 7 exact, multi-view 11 of 14 exact (error 8 points, down from 48), votes 21 of 24.
 - **0.7.1**
   - Every known photo now reads exactly when its tiles are in the table: 4 fixtures, 14 multi-view photos and 18 labelled votes, 36 of 36.
   - Grid fit: a row or column with no cleanly separated tile no longer halves the grid spacing. This fixes the far-away `board_b_2`.

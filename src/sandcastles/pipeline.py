@@ -21,7 +21,7 @@ from .model import Castle, Tile
 
 # Bump when readings can change (vision code, config defaults or scoring rules),
 # and note it in the README's changelog. Shown on the website and saved with votes.
-PIPELINE_VERSION = "0.7.1"
+PIPELINE_VERSION = "0.8.0"
 from .scoring import Score, score
 from .vision import lattice as L
 from .vision.config import VisionConfig
@@ -176,23 +176,35 @@ class CastleReader:
             tn = read_number(img, cr.quad, k, max_dist=cfg.tile_number_max_dist)
             cr.number, cr.number_dist = tn.value, tn.dist
             cr.look = tiledb.match(cr.image)
-            # The printed number is the strong prior: it decides when the look agrees or it
-            # is read very clearly. The look decides alone only when no number could be
-            # read at all (covered, blurred) and the look is a clear, well-separated match;
-            # it never overrides a number. (Also accepting merely clear numbers that name a
-            # known tile was tried: misreads then land on other known tiles, and
-            # unseen-castle error went up by half.)
-            if tn.value is not None and (tn.value == cr.look.number or tn.dist <= cfg.tile_number_sure_dist):
+            # The printed number is the strong prior: it decides when the look agrees or
+            # it is read clearly. The look decides when no number could be read, or only
+            # weakly (covered, blurred, sideways), and the look is a clear, well-separated
+            # match. It overrules a clear number only when it is near-certain: a clear
+            # "88" that was really 83 was seen once in 290 clear reads. (Also accepting
+            # merely clear numbers that name a known tile was tried: misreads then land on
+            # other known tiles, and unseen-castle error went up by half.)
+            look_sure = (cr.look.similarity >= cfg.look_veto_min_similarity
+                         and cr.look.margin >= cfg.look_veto_min_margin)
+            if tn.value is not None and (tn.value == cr.look.number or (
+                    tn.dist <= cfg.tile_number_sure_dist and not look_sure)):
                 cr.tile_id = tn.value
-            elif (tn.value is None and cr.look.similarity >= cfg.look_only_min_similarity
+            elif (cr.look.similarity >= cfg.look_only_min_similarity
                   and cr.look.margin >= cfg.look_only_min_margin):
                 cr.tile_id = cr.look.number
-        ids = [cr.tile_id for cr in results if cr.tile_id is not None]
+        # Two tiles can't share a number. If exactly one of them also looks like that
+        # tile, keep it; otherwise trust none of them.
+        claims: dict[int, list] = {}
+        for cr in results:
+            if cr.tile_id is not None:
+                claims.setdefault(cr.tile_id, []).append(cr)
+        for tid, crs in claims.items():
+            if len(crs) > 1:
+                agree = [cr for cr in crs if cr.look is not None and cr.look.number == tid]
+                for cr in crs:
+                    if len(agree) != 1 or cr is not agree[0]:
+                        cr.tile_id = None
         for cr in results:
             if cr.tile_id is None:
-                continue
-            if ids.count(cr.tile_id) > 1:
-                cr.tile_id = None  # two tiles can't share a number: trust neither
                 continue
             known = tiledb.lookup(cr.tile_id)
             if known is not None:

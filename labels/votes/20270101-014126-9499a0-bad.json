@@ -1,0 +1,146 @@
+{
+  "note": "Hand-labelled from live vote 20270101-014126-9499a0-bad (rotated photo; yellow star on tile 65). Sky tiles are given where they settled.",
+  "castle": "20270101-014126-9499a0",
+  "tiles": [
+    {
+      "row": 0,
+      "col": 0,
+      "lo": 3,
+      "hi": 2,
+      "number": 45
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "lo": 2,
+      "hi": 1,
+      "shells": 1,
+      "number": 30
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "lo": 2,
+      "hi": 2,
+      "starter": true
+    },
+    {
+      "row": 0,
+      "col": 3,
+      "lo": 2,
+      "hi": 3,
+      "shovels": 1,
+      "number": 79
+    },
+    {
+      "row": 0,
+      "col": 4,
+      "lo": 3,
+      "hi": 2,
+      "stars": [
+        "blue"
+      ],
+      "number": 42
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "lo": 4,
+      "hi": 4,
+      "stars": [
+        "pink"
+      ],
+      "number": 57
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "lo": 2,
+      "hi": 2,
+      "stars": [
+        "pink"
+      ],
+      "number": 75
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "lo": 4,
+      "hi": 3,
+      "shells": 1,
+      "number": 54
+    },
+    {
+      "row": 1,
+      "col": 3,
+      "lo": 3,
+      "hi": 3,
+      "number": 50
+    },
+    {
+      "row": 1,
+      "col": 4,
+      "lo": 4,
+      "hi": 3,
+      "stars": [
+        "green"
+      ],
+      "number": 86
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "sky": true,
+      "lo": 3,
+      "number": 29
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "sky": true,
+      "lo": 2,
+      "shells": 1,
+      "birds": 2,
+      "number": 71
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "lo": 3,
+      "hi": 4,
+      "stars": [
+        "red"
+      ],
+      "number": 52
+    },
+    {
+      "row": 2,
+      "col": 3,
+      "sky": true,
+      "buckets": 1,
+      "number": 65,
+      "stars": [
+        "yellow"
+      ]
+    },
+    {
+      "row": 2,
+      "col": 4,
+      "sky": true,
+      "lo": 2,
+      "birds": 3,
+      "number": 21
+    },
+    {
+      "row": 3,
+      "col": 2,
+      "sky": true,
+      "lo": 2,
+      "stars": [
+        "red"
+      ],
+      "birds": 1,
+      "number": 16
+    }
+  ]
+}

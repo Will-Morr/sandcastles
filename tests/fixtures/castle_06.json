@@ -1,0 +1,134 @@
+{
+ "note": "Hand-labelled ground truth for castle_06.jpg (photo sent by the player; sideways with sky on the right). Sky tiles are given where they settled.",
+ "castle": "castle_06",
+ "tiles": [
+  {
+   "row": 0,
+   "col": 0,
+   "lo": 4,
+   "hi": 4,
+   "number": 59
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "lo": 3,
+   "hi": 3,
+   "stars": [
+    "red"
+   ],
+   "number": 83
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "lo": 2,
+   "hi": 2,
+   "starter": true
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "lo": 4,
+   "shovels": 1,
+   "number": 77
+  },
+  {
+   "row": 0,
+   "col": 4,
+   "lo": 1,
+   "hi": 1,
+   "shells": 1,
+   "number": 22
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "lo": 3,
+   "hi": 4,
+   "number": 53
+  },
+  {
+   "row": 1,
+   "col": 1,
+   "lo": 1,
+   "hi": 3,
+   "stars": [
+    "red"
+   ],
+   "number": 34
+  },
+  {
+   "row": 1,
+   "col": 2,
+   "lo": 3,
+   "hi": 4,
+   "shells": 1,
+   "number": 89
+  },
+  {
+   "row": 1,
+   "col": 3,
+   "lo": 4,
+   "hi": 3,
+   "number": 55
+  },
+  {
+   "row": 1,
+   "col": 4,
+   "lo": 2,
+   "hi": 4,
+   "shells": 1,
+   "number": 85
+  },
+  {
+   "row": 2,
+   "col": 0,
+   "lo": 3,
+   "hi": 3,
+   "number": 49
+  },
+  {
+   "row": 2,
+   "col": 1,
+   "sky": true,
+   "lo": 4,
+   "birds": 1,
+   "number": 76
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "sky": true,
+   "lo": 1,
+   "buckets": 1,
+   "birds": 1,
+   "number": 13
+  },
+  {
+   "row": 2,
+   "col": 3,
+   "sky": true,
+   "lo": 2,
+   "birds": 2,
+   "number": 69
+  },
+  {
+   "row": 2,
+   "col": 4,
+   "hi": 1,
+   "stars": [
+    "blue"
+   ],
+   "number": 12
+  },
+  {
+   "row": 3,
+   "col": 4,
+   "sky": true,
+   "lo": 1,
+   "birds": 2,
+   "number": 14
+  }
+ ]
+}

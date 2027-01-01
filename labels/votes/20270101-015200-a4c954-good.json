@@ -1,0 +1,145 @@
+{
+  "note": "Hand-labelled from live vote 20270101-015200-a4c954-good (bright overhead photo). Sky tiles are given where they settled.",
+  "tiles": [
+    {
+      "row": 0,
+      "col": 0,
+      "lo": 4,
+      "hi": 2,
+      "stars": [
+        "blue"
+      ],
+      "number": 46
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "lo": 2,
+      "stars": [
+        "blue"
+      ],
+      "number": 20
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "lo": 2,
+      "hi": 2,
+      "starter": true
+    },
+    {
+      "row": 0,
+      "col": 3,
+      "lo": 4,
+      "number": 39
+    },
+    {
+      "row": 0,
+      "col": 4,
+      "lo": 3,
+      "hi": 4,
+      "stars": [
+        "blue"
+      ],
+      "number": 87
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "lo": 2,
+      "hi": 4,
+      "number": 84
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "lo": 1,
+      "hi": 3,
+      "stars": [
+        "red"
+      ],
+      "number": 34
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "lo": 3,
+      "hi": 3,
+      "stars": [
+        "red"
+      ],
+      "number": 83
+    },
+    {
+      "row": 1,
+      "col": 3,
+      "lo": 4,
+      "hi": 4,
+      "stars": [
+        "yellow"
+      ],
+      "number": 58
+    },
+    {
+      "row": 1,
+      "col": 4,
+      "hi": 3,
+      "shells": 1,
+      "number": 28
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "sky": true,
+      "lo": 1,
+      "shovels": 1,
+      "birds": 1,
+      "number": 66
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "sky": true,
+      "birds": 2,
+      "number": 7
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "lo": 2,
+      "hi": 1,
+      "stars": [
+        "red"
+      ],
+      "number": 72
+    },
+    {
+      "row": 2,
+      "col": 3,
+      "stars": [
+        "red",
+        "yellow"
+      ],
+      "number": 4
+    },
+    {
+      "row": 2,
+      "col": 4,
+      "sky": true,
+      "lo": 1,
+      "birds": 3,
+      "number": 11
+    },
+    {
+      "row": 3,
+      "col": 3,
+      "sky": true,
+      "stars": [
+        "green"
+      ],
+      "birds": 1,
+      "number": 62
+    }
+  ],
+  "castle": "20270101-015200-a4c954"
+}

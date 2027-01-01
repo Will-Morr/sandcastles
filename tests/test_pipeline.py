@@ -67,7 +67,7 @@ def test_multiview_ratchet():
     from sandcastles.cli import castle_id, labelled_photos
     from sandcastles.vision import numerals, tilenum
 
-    MIN_EXACT, MAX_ERROR = 6, 50  # exact totals; summed |read - true| over all 14 photos
+    MIN_EXACT, MAX_ERROR = 10, 15  # exact totals; summed |read - true| over all 14 photos
     pairs = labelled_photos(MULTI) + labelled_photos(FIX)
     photos_of: dict[str, set[str]] = {}
     for photo, label in pairs:

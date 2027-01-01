@@ -1,0 +1,139 @@
+{
+  "note": "Hand-labelled from live vote 20270101-005609-d9c5c8-bad (sideways, blurry video frame; unreadable numbers omitted). Sky tiles are given where they settled.",
+  "tiles": [
+    {
+      "row": 0,
+      "col": 0,
+      "lo": 2,
+      "hi": 1,
+      "stars": [
+        "red"
+      ]
+    },
+    {
+      "row": 0,
+      "col": 1,
+      "lo": 1,
+      "hi": 1,
+      "stars": [
+        "red"
+      ]
+    },
+    {
+      "row": 0,
+      "col": 2,
+      "lo": 2,
+      "hi": 2,
+      "starter": true
+    },
+    {
+      "row": 0,
+      "col": 3,
+      "lo": 3,
+      "hi": 4,
+      "stars": [
+        "blue"
+      ]
+    },
+    {
+      "row": 0,
+      "col": 4,
+      "hi": 2,
+      "stars": [
+        "blue"
+      ],
+      "shovels": 1,
+      "number": 70
+    },
+    {
+      "row": 1,
+      "col": 0,
+      "lo": 1,
+      "hi": 3,
+      "stars": [
+        "red"
+      ]
+    },
+    {
+      "row": 1,
+      "col": 1,
+      "stars": [
+        "red"
+      ],
+      "shells": 1
+    },
+    {
+      "row": 1,
+      "col": 2,
+      "lo": 3,
+      "hi": 3,
+      "shovels": 1
+    },
+    {
+      "row": 1,
+      "col": 3,
+      "stars": [
+        "blue",
+        "green"
+      ]
+    },
+    {
+      "row": 2,
+      "col": 0,
+      "lo": 1,
+      "hi": 2,
+      "buckets": 1,
+      "number": 74
+    },
+    {
+      "row": 2,
+      "col": 1,
+      "lo": 3,
+      "hi": 1,
+      "buckets": 1,
+      "number": 37
+    },
+    {
+      "row": 2,
+      "col": 2,
+      "lo": 3,
+      "hi": 3,
+      "number": 49
+    },
+    {
+      "row": 2,
+      "col": 3,
+      "lo": 1,
+      "hi": 1,
+      "stars": [
+        "green"
+      ],
+      "shovels": 1,
+      "number": 17
+    },
+    {
+      "row": 3,
+      "col": 0,
+      "lo": 1,
+      "hi": 1,
+      "shells": 1,
+      "number": 22
+    },
+    {
+      "row": 3,
+      "col": 2,
+      "sky": true,
+      "lo": 4,
+      "birds": 1,
+      "number": 76
+    },
+    {
+      "row": 3,
+      "col": 3,
+      "sky": true,
+      "birds": 3,
+      "lo": 1
+    }
+  ],
+  "castle": "20270101-005609-d9c5c8"
+}
