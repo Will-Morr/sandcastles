@@ -4,7 +4,8 @@
   {
    "row": 0,
    "col": 0,
-   "buckets": 1
+   "buckets": 1,
+   "number": 10
   },
   {
    "row": 0,
@@ -14,7 +15,8 @@
    "stars": [
     "green"
    ],
-   "shovels": 1
+   "shovels": 1,
+   "number": 17
   },
   {
    "row": 0,
@@ -31,13 +33,15 @@
    "stars": [
     "yellow"
    ],
-   "shovels": 1
+   "shovels": 1,
+   "number": 33
   },
   {
    "row": 0,
    "col": 4,
    "lo": 1,
-   "shells": 1
+   "shells": 1,
+   "number": 15
   },
   {
    "row": 1,
@@ -47,7 +51,8 @@
    "stars": [
     "green"
    ],
-   "shells": 1
+   "shells": 1,
+   "number": 35
   },
   {
    "row": 1,
@@ -56,7 +61,8 @@
    "hi": 3,
    "stars": [
     "green"
-   ]
+   ],
+   "number": 86
   },
   {
    "row": 1,
@@ -64,27 +70,31 @@
    "lo": 2,
    "stars": [
     "blue"
-   ]
+   ],
+   "number": 20
   },
   {
    "row": 1,
    "col": 3,
    "sky": true,
    "lo": 1,
-   "birds": 2
+   "birds": 2,
+   "number": 14
   },
   {
    "row": 1,
    "col": 4,
    "lo": 4,
-   "hi": 4
+   "hi": 4,
+   "number": 60
   },
   {
    "row": 2,
    "col": 0,
    "sky": true,
    "shells": 1,
-   "birds": 2
+   "birds": 2,
+   "number": 8
   },
   {
    "row": 2,
@@ -94,7 +104,8 @@
    "stars": [
     "pink"
    ],
-   "shells": 1
+   "shells": 1,
+   "number": 67
   },
   {
    "row": 2,
@@ -104,20 +115,23 @@
     "yellow",
     "pink"
    ],
-   "birds": 1
+   "birds": 1,
+   "number": 5
   },
   {
    "row": 2,
    "col": 4,
    "hi": 2,
-   "shells": 1
+   "shells": 1,
+   "number": 23
   },
   {
    "row": 3,
    "col": 4,
    "sky": true,
    "lo": 2,
-   "birds": 3
+   "birds": 3,
+   "number": 21
   }
  ]
 }

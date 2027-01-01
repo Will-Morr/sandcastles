@@ -1,27 +1,200 @@
 {
-  "note": "Hand-labelled ground truth for castle_02.jpg (upright photo, full 5x5 castle).",
-  "tiles": [
-    {"row": 0, "col": 0, "lo": 3, "hi": 3, "stars": ["red"]},
-    {"row": 0, "col": 1, "lo": 2, "hi": 4, "shells": 1},
-    {"row": 0, "col": 2, "lo": 2, "hi": 2, "starter": true},
-    {"row": 0, "col": 3, "lo": 3, "hi": 4, "shells": 1},
-    {"row": 0, "col": 4, "lo": 3, "hi": 1, "buckets": 1},
-    {"row": 1, "col": 0, "lo": 2, "hi": 2},
-    {"row": 1, "col": 1, "lo": 1, "hi": 1, "shells": 1},
-    {"row": 1, "col": 2, "lo": 4, "hi": 2, "stars": ["blue"]},
-    {"row": 1, "col": 3, "lo": 4, "hi": 3, "stars": ["green"]},
-    {"row": 1, "col": 4, "stars": ["blue"], "shells": 1},
-    {"row": 2, "col": 0, "lo": 2, "hi": 4},
-    {"row": 2, "col": 1, "lo": 3, "hi": 4, "stars": ["blue"]},
-    {"row": 2, "col": 2, "lo": 2, "hi": 3, "stars": ["pink"]},
-    {"row": 2, "col": 3, "lo": 1, "hi": 2, "stars": ["green"]},
-    {"row": 2, "col": 4, "lo": 3, "hi": 1, "stars": ["yellow"], "shovels": 1},
-    {"row": 3, "col": 0, "sky": true, "shells": 1, "birds": 2},
-    {"row": 3, "col": 1, "sky": true, "lo": 4, "birds": 1},
-    {"row": 3, "col": 2, "lo": 4, "hi": 4, "stars": ["pink"]},
-    {"row": 3, "col": 3, "hi": 1, "stars": ["yellow"], "shells": 1},
-    {"row": 3, "col": 4, "lo": 3, "hi": 3},
-    {"row": 4, "col": 2, "sky": true, "lo": 1, "stars": ["pink"], "shells": 1},
-    {"row": 4, "col": 3, "sky": true, "lo": 3, "birds": 2}
-  ]
+ "note": "Hand-labelled ground truth for castle_02.jpg (upright photo, full 5x5 castle).",
+ "tiles": [
+  {
+   "row": 0,
+   "col": 0,
+   "lo": 3,
+   "hi": 3,
+   "stars": [
+    "red"
+   ],
+   "number": 83
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "lo": 2,
+   "hi": 4,
+   "shells": 1,
+   "number": 85
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "lo": 2,
+   "hi": 2,
+   "starter": true
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "lo": 3,
+   "hi": 4,
+   "shells": 1,
+   "number": 89
+  },
+  {
+   "row": 0,
+   "col": 4,
+   "lo": 3,
+   "hi": 1,
+   "buckets": 1,
+   "number": 37
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "lo": 2,
+   "hi": 2,
+   "number": 31
+  },
+  {
+   "row": 1,
+   "col": 1,
+   "lo": 1,
+   "hi": 1,
+   "shells": 1,
+   "number": 22
+  },
+  {
+   "row": 1,
+   "col": 2,
+   "lo": 4,
+   "hi": 2,
+   "stars": [
+    "blue"
+   ],
+   "number": 46
+  },
+  {
+   "row": 1,
+   "col": 3,
+   "lo": 4,
+   "hi": 3,
+   "stars": [
+    "green"
+   ],
+   "number": 86
+  },
+  {
+   "row": 1,
+   "col": 4,
+   "stars": [
+    "blue"
+   ],
+   "shells": 1,
+   "number": 63
+  },
+  {
+   "row": 2,
+   "col": 0,
+   "lo": 2,
+   "hi": 4,
+   "number": 84
+  },
+  {
+   "row": 2,
+   "col": 1,
+   "lo": 3,
+   "hi": 4,
+   "stars": [
+    "blue"
+   ],
+   "number": 87
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "lo": 2,
+   "hi": 3,
+   "stars": [
+    "pink"
+   ],
+   "number": 41
+  },
+  {
+   "row": 2,
+   "col": 3,
+   "lo": 1,
+   "hi": 2,
+   "stars": [
+    "green"
+   ],
+   "number": 27
+  },
+  {
+   "row": 2,
+   "col": 4,
+   "lo": 3,
+   "hi": 1,
+   "stars": [
+    "yellow"
+   ],
+   "shovels": 1,
+   "number": 33
+  },
+  {
+   "row": 3,
+   "col": 0,
+   "sky": true,
+   "shells": 1,
+   "birds": 2,
+   "number": 8
+  },
+  {
+   "row": 3,
+   "col": 1,
+   "sky": true,
+   "lo": 4,
+   "birds": 1,
+   "number": 76
+  },
+  {
+   "row": 3,
+   "col": 2,
+   "lo": 4,
+   "hi": 4,
+   "stars": [
+    "pink"
+   ],
+   "number": 57
+  },
+  {
+   "row": 3,
+   "col": 3,
+   "hi": 1,
+   "stars": [
+    "yellow"
+   ],
+   "shells": 1,
+   "number": 68
+  },
+  {
+   "row": 3,
+   "col": 4,
+   "lo": 3,
+   "hi": 3,
+   "number": 49
+  },
+  {
+   "row": 4,
+   "col": 2,
+   "sky": true,
+   "lo": 1,
+   "stars": [
+    "pink"
+   ],
+   "shells": 1,
+   "number": 67
+  },
+  {
+   "row": 4,
+   "col": 3,
+   "sky": true,
+   "lo": 3,
+   "birds": 2,
+   "number": 73
+  }
+ ]
 }

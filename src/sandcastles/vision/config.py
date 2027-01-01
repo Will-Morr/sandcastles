@@ -63,6 +63,11 @@ class VisionConfig:
     numeral_max_dist: float = 9.0
     numeral_override_dist: float = 7.0  # a numeral this close to its examples overrides the colour call
     numeral_claim: float = 0.45  # an item's body reaches this far (x numeral size) past its numeral
+    # Tile identification (vision/tilenum.py, tiledb.py). A tile is identified when its
+    # read number and its closest-looking known tile agree, or the number alone is this sure.
+    use_tile_table: bool = True
+    tile_number_max_dist: float = 5.0  # worst glyph distance for a number to count at all
+    tile_number_sure_dist: float = 2.5  # ...to be trusted without the appearance match
     white_rel_v: int = 12  # numeral white: V this far above the sand's, and either...
     white_min_hue_dist: int = 40  # ...this far from the sand's hue (numerals are bluish)...
     white_rel_s: float = 0.6  # ...or S below this fraction of the sand's

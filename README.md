@@ -81,6 +81,33 @@ Under the score, **Show computer vision steps** opens a panel with an image for 
 
 It posts the photo again to `/api/steps`, which runs `CastleReader.read(img, debug=True)` and renders `sandcastles.debug.steps`. Use it to see which stage went wrong on a bad read.
 
+## Known tiles
+
+Every tile except the starter has a number printed at the bottom centre, and the same physical tiles turn up game after game. `src/sandcastles/data/tiles.json` maps tile number to contents: 59 tiles so far, built from the labelled photos by `tools/build_tile_db.py`.
+
+For each tile the pipeline reads its number (`vision/tilenum.py`, a nearest-neighbour digit reader) and finds the closest-looking known tile (`tiledb.py`).
+- If the two agree, or the number is read with high confidence, the tile counts as identified. Its table contents are used if its sky flag matches what the vision sees.
+- If two tiles claim the same number, neither counts.
+- Anything unidentified falls back to the vision reading.
+
+Tested with each castle left out, on correctly placed tiles, none of the identifications were wrong. Whole-tile matching alone isn't safe: tiles missing from the table often look like a known one, because many sand tiles share artwork.
+
+The tile table also gives ground truth on photos nobody labelled:
+- `sandcastles audit <photos or folders>` compares the vision reading of every identified tile with the table, field by field.
+- It also lists tile numbers it read that the table doesn't have yet. Label those next.
+
+### Adding labels
+
+- Label whole castles in the usual JSON. Give every tile its `number`.
+- For several photos of one castle, use one shared `board_x.json` with `board_x_1.jpg`, `board_x_2.jpg` …. Add `"castle": "<id>"` if the castle already has a label file under another name.
+- Then rebuild the learned parts:
+  ```bash
+  uv run python tools/build_tile_db.py      # known-tile table + appearance references (fails on conflicting labels)
+  uv run python tools/train_tile_numbers.py # digit examples + accuracy by confidence
+  uv run python tools/train_numerals.py     # item numeral examples
+  uv run sandcastles eval tests/fixtures/multiview --holdout   # honest: each castle left out of all of it
+  ```
+
 ## Scoring rules
 
 These come from the printed scoring card and the rulebook (pp. 9-12), and are implemented in `src/sandcastles/scoring.py`:
@@ -133,6 +160,13 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.6.0**
+  - Tiles are identified by their printed number and their appearance, and known tiles take their contents from the table of 59 labelled tiles.
+  - With the full table, 15 of 18 labelled photos score exactly. The misses are one tile out of frame, one far-away shot, and one photo with a small tile error that still scores right.
+  - With each castle held out, error on the multi-view photos is 56 points, against 58 before. That part grows as more tiles get labelled.
+  - Adds `sandcastles audit`.
+  - `eval --holdout` now leaves out whole castles.
+  - The review image and UI were reworked for phones.
 - **0.5.0**
   - Items are also read from their printed numeral (1 shell, 2 shovel, 3 bucket), using a nearest-neighbour shape classifier trained on the labelled photos (`vision/numerals.py`, rebuilt with `tools/train_numerals.py`).
   - A numeral picks up items the colour tests missed, such as small golden shells and shovels.

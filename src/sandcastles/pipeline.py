@@ -16,16 +16,18 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from . import tiledb
 from .model import Castle, Tile
 
 # Bump when readings can change (vision code, config defaults or scoring rules),
 # and note it in the README's changelog. Shown on the website and saved with votes.
-PIPELINE_VERSION = "0.5.0"
+PIPELINE_VERSION = "0.6.0"
 from .scoring import Score, score
 from .vision import lattice as L
 from .vision.config import VisionConfig
 from .vision.features import TileReader, TileReading
 from .vision.orient import UPS, find_up, to_castle
+from .vision.tilenum import read_number
 
 
 @dataclass
@@ -36,6 +38,11 @@ class CellResult:
     quad: np.ndarray  # image-space corners (working resolution)
     image: np.ndarray  # upright rectified tile
     reading: TileReading
+    number: int | None = None  # printed number as read (None if unreadable)
+    number_dist: float = float("inf")
+    look: tiledb.Match | None = None  # closest-looking known tile
+    tile_id: int | None = None  # identified tile (number and look agree, or a sure number)
+    source: str = "vision"  # "table" when the contents came from the known-tile table
 
 
 @dataclass
@@ -74,6 +81,10 @@ class PipelineResult:
                 "buckets": c.reading.buckets, "birds": c.reading.birds,
                 "detections": [{"label": d.label, "box": d.box, "score": round(float(d.score), 3)}
                                for d in c.reading.detections],
+                "number_read": c.number, "number_dist": None if c.number is None else c.number_dist,
+                "look": None if c.look is None else {"number": c.look.number, "similarity": c.look.similarity,
+                                                     "margin": c.look.margin},
+                "tile_id": c.tile_id, "source": c.source,
             } for c in self.cells],
         })
 
@@ -140,12 +151,39 @@ class CastleReader:
             )
             results.append(CellResult(c, row, col, quads[c], upright, rd))
 
+        if cfg.use_tile_table:
+            self._identify(img, k, results, castle)
         _mark_starter(castle)
         info = {"tiles_found": len(results), "clean_blobs": len(blobs), "tile_px": round(lat.side), **orient_info}
         dbg = None
         if debug:
             dbg = {"mask": mask, "blobs": blobs, "lattice": lat, "cells": cells, "quads": quads}
         return PipelineResult(castle, score(castle), results, img, up, info, dbg)
+
+
+    def _identify(self, img: np.ndarray, k: int, results: list[CellResult], castle: Castle) -> None:
+        """Identify tiles by printed number and appearance; known tiles take their
+        contents from the table (see ``tiledb``)."""
+        cfg = self.cfg
+        for cr in results:
+            tn = read_number(img, cr.quad, k, max_dist=cfg.tile_number_max_dist)
+            cr.number, cr.number_dist = tn.value, tn.dist
+            cr.look = tiledb.match(cr.image)
+            if tn.value is not None and (tn.value == cr.look.number or tn.dist <= cfg.tile_number_sure_dist):
+                cr.tile_id = tn.value
+        ids = [cr.tile_id for cr in results if cr.tile_id is not None]
+        for cr in results:
+            if cr.tile_id is None:
+                continue
+            if ids.count(cr.tile_id) > 1:
+                cr.tile_id = None  # two tiles can't share a number: trust neither
+                continue
+            known = tiledb.lookup(cr.tile_id)
+            if known is not None and known.sky == cr.reading.sky:
+                castle[cr.row, cr.col] = known
+                cr.source = "table"
+            else:
+                castle[cr.row, cr.col].number = cr.tile_id
 
 
 def _mark_starter(castle: Castle) -> None:

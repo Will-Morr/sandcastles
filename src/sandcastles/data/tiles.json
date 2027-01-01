@@ -1,0 +1,660 @@
+{
+ "note": "Known tile contents by printed number, from hand-labelled photos. Rebuilt by tools/build_tile_db.py; sky tiles' windows are in lo.",
+ "tiles": {
+  "1": {
+   "tile": {
+    "sky": true,
+    "stars": [
+     "blue",
+     "pink"
+    ],
+    "birds": 1
+   },
+   "castles": [
+    "castle_01"
+   ]
+  },
+  "3": {
+   "tile": {
+    "sky": true,
+    "stars": [
+     "green",
+     "red"
+    ],
+    "birds": 1
+   },
+   "castles": [
+    "castle_03"
+   ]
+  },
+  "4": {
+   "tile": {
+    "stars": [
+     "red",
+     "yellow"
+    ]
+   },
+   "castles": [
+    "castle_01"
+   ]
+  },
+  "5": {
+   "tile": {
+    "sky": true,
+    "stars": [
+     "pink",
+     "yellow"
+    ],
+    "birds": 1
+   },
+   "castles": [
+    "castle_01",
+    "castle_04"
+   ]
+  },
+  "8": {
+   "tile": {
+    "sky": true,
+    "shells": 1,
+    "birds": 2
+   },
+   "castles": [
+    "castle_02",
+    "castle_04"
+   ]
+  },
+  "9": {
+   "tile": {
+    "shovels": 1
+   },
+   "castles": [
+    "castle_01"
+   ]
+  },
+  "10": {
+   "tile": {
+    "buckets": 1
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "11": {
+   "tile": {
+    "sky": true,
+    "lo": 1,
+    "birds": 3
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "13": {
+   "tile": {
+    "sky": true,
+    "lo": 1,
+    "buckets": 1,
+    "birds": 1
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "14": {
+   "tile": {
+    "sky": true,
+    "lo": 1,
+    "birds": 2
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "15": {
+   "tile": {
+    "lo": 1,
+    "shells": 1
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "17": {
+   "tile": {
+    "lo": 1,
+    "hi": 1,
+    "stars": [
+     "green"
+    ],
+    "shovels": 1
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "18": {
+   "tile": {
+    "sky": true,
+    "lo": 2,
+    "birds": 2
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "19": {
+   "tile": {
+    "hi": 2,
+    "stars": [
+     "pink"
+    ]
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "20": {
+   "tile": {
+    "lo": 2,
+    "stars": [
+     "blue"
+    ]
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "21": {
+   "tile": {
+    "sky": true,
+    "lo": 2,
+    "birds": 3
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "22": {
+   "tile": {
+    "lo": 1,
+    "hi": 1,
+    "shells": 1
+   },
+   "castles": [
+    "castle_02",
+    "board_a"
+   ]
+  },
+  "23": {
+   "tile": {
+    "hi": 2,
+    "shells": 1
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "27": {
+   "tile": {
+    "lo": 1,
+    "hi": 2,
+    "stars": [
+     "green"
+    ]
+   },
+   "castles": [
+    "castle_01",
+    "castle_02"
+   ]
+  },
+  "31": {
+   "tile": {
+    "lo": 2,
+    "hi": 2
+   },
+   "castles": [
+    "castle_02",
+    "castle_03"
+   ]
+  },
+  "32": {
+   "tile": {
+    "lo": 2,
+    "hi": 2
+   },
+   "castles": [
+    "castle_03"
+   ]
+  },
+  "33": {
+   "tile": {
+    "lo": 3,
+    "hi": 1,
+    "stars": [
+     "yellow"
+    ],
+    "shovels": 1
+   },
+   "castles": [
+    "castle_02",
+    "castle_04"
+   ]
+  },
+  "35": {
+   "tile": {
+    "lo": 2,
+    "hi": 2,
+    "stars": [
+     "green"
+    ],
+    "shells": 1
+   },
+   "castles": [
+    "castle_01",
+    "castle_04"
+   ]
+  },
+  "36": {
+   "tile": {
+    "lo": 1,
+    "hi": 3,
+    "shovels": 1
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "37": {
+   "tile": {
+    "lo": 3,
+    "hi": 1,
+    "buckets": 1
+   },
+   "castles": [
+    "castle_02"
+   ]
+  },
+  "38": {
+   "tile": {
+    "sky": true,
+    "lo": 4
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "41": {
+   "tile": {
+    "lo": 2,
+    "hi": 3,
+    "stars": [
+     "pink"
+    ]
+   },
+   "castles": [
+    "castle_02",
+    "board_a"
+   ]
+  },
+  "42": {
+   "tile": {
+    "lo": 3,
+    "hi": 2,
+    "stars": [
+     "blue"
+    ]
+   },
+   "castles": [
+    "castle_03"
+   ]
+  },
+  "45": {
+   "tile": {
+    "lo": 3,
+    "hi": 2
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "46": {
+   "tile": {
+    "lo": 4,
+    "hi": 2,
+    "stars": [
+     "blue"
+    ]
+   },
+   "castles": [
+    "castle_02"
+   ]
+  },
+  "47": {
+   "tile": {
+    "lo": 2,
+    "hi": 4,
+    "stars": [
+     "green"
+    ]
+   },
+   "castles": [
+    "castle_01",
+    "castle_03"
+   ]
+  },
+  "49": {
+   "tile": {
+    "lo": 3,
+    "hi": 3
+   },
+   "castles": [
+    "castle_02",
+    "castle_03"
+   ]
+  },
+  "50": {
+   "tile": {
+    "lo": 3,
+    "hi": 3
+   },
+   "castles": [
+    "castle_03"
+   ]
+  },
+  "55": {
+   "tile": {
+    "lo": 4,
+    "hi": 3
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "56": {
+   "tile": {
+    "lo": 3,
+    "hi": 4,
+    "stars": [
+     "yellow"
+    ],
+    "shells": 1
+   },
+   "castles": [
+    "castle_01"
+   ]
+  },
+  "57": {
+   "tile": {
+    "lo": 4,
+    "hi": 4,
+    "stars": [
+     "pink"
+    ]
+   },
+   "castles": [
+    "castle_01",
+    "castle_02"
+   ]
+  },
+  "60": {
+   "tile": {
+    "lo": 4,
+    "hi": 4
+   },
+   "castles": [
+    "castle_04"
+   ]
+  },
+  "62": {
+   "tile": {
+    "sky": true,
+    "stars": [
+     "green"
+    ],
+    "birds": 1
+   },
+   "castles": [
+    "castle_03"
+   ]
+  },
+  "63": {
+   "tile": {
+    "stars": [
+     "blue"
+    ],
+    "shells": 1
+   },
+   "castles": [
+    "castle_02",
+    "board_a"
+   ]
+  },
+  "67": {
+   "tile": {
+    "sky": true,
+    "lo": 1,
+    "stars": [
+     "pink"
+    ],
+    "shells": 1
+   },
+   "castles": [
+    "castle_02",
+    "castle_04"
+   ]
+  },
+  "68": {
+   "tile": {
+    "hi": 1,
+    "stars": [
+     "yellow"
+    ],
+    "shells": 1
+   },
+   "castles": [
+    "castle_02",
+    "board_a"
+   ]
+  },
+  "69": {
+   "tile": {
+    "sky": true,
+    "lo": 2,
+    "birds": 2
+   },
+   "castles": [
+    "castle_01",
+    "castle_03"
+   ]
+  },
+  "72": {
+   "tile": {
+    "lo": 2,
+    "hi": 1,
+    "stars": [
+     "red"
+    ]
+   },
+   "castles": [
+    "castle_01"
+   ]
+  },
+  "73": {
+   "tile": {
+    "sky": true,
+    "lo": 3,
+    "birds": 2
+   },
+   "castles": [
+    "castle_01",
+    "castle_02"
+   ]
+  },
+  "74": {
+   "tile": {
+    "lo": 1,
+    "hi": 2,
+    "buckets": 1
+   },
+   "castles": [
+    "castle_03"
+   ]
+  },
+  "75": {
+   "tile": {
+    "lo": 2,
+    "hi": 2,
+    "stars": [
+     "pink"
+    ]
+   },
+   "castles": [
+    "castle_01",
+    "board_a"
+   ]
+  },
+  "76": {
+   "tile": {
+    "sky": true,
+    "lo": 4,
+    "birds": 1
+   },
+   "castles": [
+    "castle_02"
+   ]
+  },
+  "78": {
+   "tile": {
+    "lo": 1,
+    "hi": 4,
+    "stars": [
+     "green"
+    ]
+   },
+   "castles": [
+    "castle_01"
+   ]
+  },
+  "79": {
+   "tile": {
+    "lo": 2,
+    "hi": 3,
+    "shovels": 1
+   },
+   "castles": [
+    "castle_03"
+   ]
+  },
+  "80": {
+   "tile": {
+    "lo": 1,
+    "hi": 4,
+    "buckets": 1
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "81": {
+   "tile": {
+    "lo": 3,
+    "hi": 2,
+    "stars": [
+     "yellow"
+    ]
+   },
+   "castles": [
+    "castle_01",
+    "castle_03"
+   ]
+  },
+  "82": {
+   "tile": {
+    "lo": 4,
+    "hi": 2,
+    "shells": 1
+   },
+   "castles": [
+    "board_a"
+   ]
+  },
+  "83": {
+   "tile": {
+    "lo": 3,
+    "hi": 3,
+    "stars": [
+     "red"
+    ]
+   },
+   "castles": [
+    "castle_02"
+   ]
+  },
+  "84": {
+   "tile": {
+    "lo": 2,
+    "hi": 4
+   },
+   "castles": [
+    "castle_02",
+    "castle_03"
+   ]
+  },
+  "85": {
+   "tile": {
+    "lo": 2,
+    "hi": 4,
+    "shells": 1
+   },
+   "castles": [
+    "castle_02"
+   ]
+  },
+  "86": {
+   "tile": {
+    "lo": 4,
+    "hi": 3,
+    "stars": [
+     "green"
+    ]
+   },
+   "castles": [
+    "castle_02",
+    "castle_04"
+   ]
+  },
+  "87": {
+   "tile": {
+    "lo": 3,
+    "hi": 4,
+    "stars": [
+     "blue"
+    ]
+   },
+   "castles": [
+    "castle_02"
+   ]
+  },
+  "89": {
+   "tile": {
+    "lo": 3,
+    "hi": 4,
+    "shells": 1
+   },
+   "castles": [
+    "castle_02",
+    "castle_03"
+   ]
+  },
+  "90": {
+   "tile": {
+    "lo": 4,
+    "hi": 4,
+    "shells": 1
+   },
+   "castles": [
+    "castle_03"
+   ]
+  }
+ }
+}

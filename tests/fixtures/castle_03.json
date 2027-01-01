@@ -6,14 +6,16 @@
    "col": 0,
    "lo": 4,
    "hi": 4,
-   "shells": 1
+   "shells": 1,
+   "number": 90
   },
   {
    "row": 0,
    "col": 1,
    "lo": 1,
    "hi": 2,
-   "buckets": 1
+   "buckets": 1,
+   "number": 74
   },
   {
    "row": 0,
@@ -26,19 +28,22 @@
    "row": 0,
    "col": 3,
    "lo": 2,
-   "hi": 2
+   "hi": 2,
+   "number": 31
   },
   {
    "row": 0,
    "col": 4,
    "lo": 3,
-   "hi": 3
+   "hi": 3,
+   "number": 50
   },
   {
    "row": 1,
    "col": 0,
    "lo": 2,
-   "hi": 4
+   "hi": 4,
+   "number": 84
   },
   {
    "row": 1,
@@ -47,7 +52,8 @@
    "hi": 2,
    "stars": [
     "blue"
-   ]
+   ],
+   "number": 42
   },
   {
    "row": 1,
@@ -56,7 +62,8 @@
    "hi": 4,
    "stars": [
     "green"
-   ]
+   ],
+   "number": 47
   },
   {
    "row": 1,
@@ -65,27 +72,31 @@
    "hi": 2,
    "stars": [
     "yellow"
-   ]
+   ],
+   "number": 81
   },
   {
    "row": 1,
    "col": 4,
    "lo": 2,
-   "hi": 2
+   "hi": 2,
+   "number": 32
   },
   {
    "row": 2,
    "col": 0,
    "lo": 2,
    "hi": 3,
-   "shovels": 1
+   "shovels": 1,
+   "number": 79
   },
   {
    "row": 2,
    "col": 1,
    "lo": 3,
    "hi": 4,
-   "shells": 1
+   "shells": 1,
+   "number": 89
   },
   {
    "row": 2,
@@ -95,7 +106,8 @@
     "green",
     "red"
    ],
-   "birds": 1
+   "birds": 1,
+   "number": 3
   },
   {
    "row": 2,
@@ -104,20 +116,23 @@
    "stars": [
     "green"
    ],
-   "birds": 1
+   "birds": 1,
+   "number": 62
   },
   {
    "row": 2,
    "col": 4,
    "lo": 3,
-   "hi": 3
+   "hi": 3,
+   "number": 49
   },
   {
    "row": 3,
    "col": 4,
    "sky": true,
    "lo": 2,
-   "birds": 2
+   "birds": 2,
+   "number": 69
   }
  ]
 }

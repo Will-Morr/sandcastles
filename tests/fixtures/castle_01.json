@@ -1,21 +1,157 @@
 {
-  "note": "Hand-labelled ground truth for castle_01.jpg (photo is rotated: castle up = photo right). Sky tiles are given where they settled.",
-  "tiles": [
-    {"row": 0, "col": 0, "lo": 2, "hi": 2, "stars": ["pink"]},
-    {"row": 1, "col": 0, "sky": true, "stars": ["blue", "pink"], "birds": 1},
-    {"row": 0, "col": 1, "lo": 4, "hi": 4, "stars": ["pink"]},
-    {"row": 1, "col": 1, "sky": true, "stars": ["yellow", "pink"], "birds": 1},
-    {"row": 0, "col": 2, "lo": 2, "hi": 2, "starter": true},
-    {"row": 1, "col": 2, "lo": 1, "hi": 4, "stars": ["green"]},
-    {"row": 2, "col": 2, "lo": 2, "hi": 2, "stars": ["green"], "shells": 1},
-    {"row": 3, "col": 2, "shovels": 1},
-    {"row": 4, "col": 2, "sky": true, "lo": 3, "birds": 2},
-    {"row": 0, "col": 3, "lo": 3, "hi": 2, "stars": ["yellow"]},
-    {"row": 1, "col": 3, "lo": 2, "hi": 4, "stars": ["green"]},
-    {"row": 2, "col": 3, "lo": 1, "hi": 2, "stars": ["green"]},
-    {"row": 3, "col": 3, "sky": true, "lo": 2, "birds": 2},
-    {"row": 0, "col": 4, "lo": 3, "hi": 4, "stars": ["yellow"], "shells": 1},
-    {"row": 1, "col": 4, "stars": ["yellow", "red"]},
-    {"row": 2, "col": 4, "lo": 2, "hi": 1, "stars": ["red"]}
-  ]
+ "note": "Hand-labelled ground truth for castle_01.jpg (photo is rotated: castle up = photo right). Sky tiles are given where they settled.",
+ "tiles": [
+  {
+   "row": 0,
+   "col": 0,
+   "lo": 2,
+   "hi": 2,
+   "stars": [
+    "pink"
+   ],
+   "number": 75
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "sky": true,
+   "stars": [
+    "blue",
+    "pink"
+   ],
+   "birds": 1,
+   "number": 1
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "lo": 4,
+   "hi": 4,
+   "stars": [
+    "pink"
+   ],
+   "number": 57
+  },
+  {
+   "row": 1,
+   "col": 1,
+   "sky": true,
+   "stars": [
+    "yellow",
+    "pink"
+   ],
+   "birds": 1,
+   "number": 5
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "lo": 2,
+   "hi": 2,
+   "starter": true
+  },
+  {
+   "row": 1,
+   "col": 2,
+   "lo": 1,
+   "hi": 4,
+   "stars": [
+    "green"
+   ],
+   "number": 78
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "lo": 2,
+   "hi": 2,
+   "stars": [
+    "green"
+   ],
+   "shells": 1,
+   "number": 35
+  },
+  {
+   "row": 3,
+   "col": 2,
+   "shovels": 1,
+   "number": 9
+  },
+  {
+   "row": 4,
+   "col": 2,
+   "sky": true,
+   "lo": 3,
+   "birds": 2,
+   "number": 73
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "lo": 3,
+   "hi": 2,
+   "stars": [
+    "yellow"
+   ],
+   "number": 81
+  },
+  {
+   "row": 1,
+   "col": 3,
+   "lo": 2,
+   "hi": 4,
+   "stars": [
+    "green"
+   ],
+   "number": 47
+  },
+  {
+   "row": 2,
+   "col": 3,
+   "lo": 1,
+   "hi": 2,
+   "stars": [
+    "green"
+   ],
+   "number": 27
+  },
+  {
+   "row": 3,
+   "col": 3,
+   "sky": true,
+   "lo": 2,
+   "birds": 2,
+   "number": 69
+  },
+  {
+   "row": 0,
+   "col": 4,
+   "lo": 3,
+   "hi": 4,
+   "stars": [
+    "yellow"
+   ],
+   "shells": 1,
+   "number": 56
+  },
+  {
+   "row": 1,
+   "col": 4,
+   "stars": [
+    "yellow",
+    "red"
+   ],
+   "number": 4
+  },
+  {
+   "row": 2,
+   "col": 4,
+   "lo": 2,
+   "hi": 1,
+   "stars": [
+    "red"
+   ],
+   "number": 72
+  }
+ ]
 }

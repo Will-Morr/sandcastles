@@ -109,6 +109,11 @@ def labelled_photos(folder: str | Path) -> list[tuple[Path, Path]]:
     return out
 
 
+def castle_id(label: Path) -> str:
+    """Which physical castle a label file describes: its "castle" field, else its name."""
+    return json.loads(Path(label).read_text()).get("castle", Path(label).stem)
+
+
 def _cmd_eval(a) -> int:
     """Score every labelled photo in a folder against its labels."""
     from .pipeline import CastleReader
@@ -117,19 +122,31 @@ def _cmd_eval(a) -> int:
     reader = CastleReader(VisionConfig.from_json(a.config) if a.config else None)
     bad = 0
     pairs = labelled_photos(a.folder)
-    from .vision import numerals
+    from . import tiledb
+    from .vision import numerals, tilenum
 
+    photos_of: dict[str, set[str]] = {}
+    for photo, label in pairs:
+        photos_of.setdefault(castle_id(label), set()).add(photo.stem)
+    held = (numerals.HOLDOUT, tilenum.HOLDOUT, tiledb.HOLDOUT)
+    identified = total_tiles = 0
     for photo, label in pairs:
         want = Castle.load(label)
-        numerals.HOLDOUT.clear()
-        if a.holdout:
-            numerals.HOLDOUT.add(photo.stem)
+        for h in held:
+            h.clear()
+        if a.holdout:  # leave this whole castle (every photo of it) out of everything learned
+            cid = castle_id(label)
+            numerals.HOLDOUT.update(photos_of[cid])
+            tilenum.HOLDOUT.update(photos_of[cid])
+            tiledb.HOLDOUT.add(cid)
         try:
             res = reader.read(photo)
         except Exception as e:  # noqa: BLE001 - report and keep going
             print(f"{photo.stem}: ERROR {e}")
             bad += 1
             continue
+        identified += sum(c.source == "table" for c in res.cells)
+        total_tiles += len(res.cells)
         errs = compare(res.castle, want)
         exp = score(want).total
         ok = not errs and res.score.total == exp
@@ -137,8 +154,60 @@ def _cmd_eval(a) -> int:
         print(f"{photo.stem}: {'ok ' if ok else 'BAD'} read {res.score.total}, expected {exp}, {len(errs)} tile errors")
         for e in errs:
             print(f"    {e}")
-    print(f"{bad} of {len(pairs)} photo(s) wrong")
+    for h in held:
+        h.clear()
+    print(f"{bad} of {len(pairs)} photo(s) wrong; {identified} of {total_tiles} tiles taken from the known-tile table")
     return 1 if bad else 0
+
+
+def _cmd_audit(a) -> int:
+    """Check the vision against the known-tile table on any photos, no labels needed:
+    every tile identified by its number gets its vision reading compared with the
+    table. Also lists tile numbers read that the table doesn't know yet."""
+    from collections import Counter
+
+    from . import tiledb
+    from .pipeline import CastleReader
+
+    found: set[Path] = set()
+    for p in map(Path, a.photos):
+        found |= set(p.rglob("*.jp*g")) if p.is_dir() else {p}
+    photos = sorted(x.resolve() for x in found)
+    reader = CastleReader()
+    checked = Counter()
+    wrong = Counter()
+    unknown: Counter = Counter()
+    for photo in photos:
+        try:
+            res = reader.read(photo)
+        except Exception as e:  # noqa: BLE001 - report and keep going
+            print(f"{photo}: ERROR {e}")
+            continue
+        for c in res.cells:
+            if c.tile_id is None:
+                continue
+            known = tiledb.lookup(c.tile_id)
+            if known is None:
+                unknown[c.tile_id] += 1
+                continue
+            rd = c.reading
+            for f in FIELDS:
+                got, want = getattr(rd, f), getattr(known, f)
+                if f == "stars":
+                    got, want = sorted(got), sorted(want)
+                checked[f] += 1
+                if got != want:
+                    wrong[f] += 1
+                    if a.verbose:
+                        print(f"{photo.name} tile {c.tile_id} r{c.row}c{c.col} {f}: vision {got}, table {want}")
+    print(f"{len(photos)} photo(s); vision vs known-tile table, per field:")
+    for f in FIELDS:
+        if checked[f]:
+            print(f"  {f:8s} {checked[f] - wrong[f]:4d}/{checked[f]:<4d} agree")
+    if unknown:
+        print("tile numbers read but not in the table (label these next): "
+              + ", ".join(f"{n} (x{k})" for n, k in sorted(unknown.items())))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -166,8 +235,13 @@ def main(argv: list[str] | None = None) -> int:
     e.add_argument("folder", nargs="?", default="tests/fixtures")
     e.add_argument("--config", help="JSON file overriding VisionConfig values")
     e.add_argument("--holdout", action="store_true",
-                   help="leave each photo's own examples out of the numeral classifier (honest accuracy)")
+                   help="leave each castle's own photos and labels out of everything learned (honest accuracy)")
     e.set_defaults(fn=_cmd_eval)
+
+    au = sub.add_parser("audit", help="check the vision against the known-tile table on any photos")
+    au.add_argument("photos", nargs="+", help="photos or folders (e.g. downloaded feedback votes)")
+    au.add_argument("-v", "--verbose", action="store_true", help="list every disagreement")
+    au.set_defaults(fn=_cmd_audit)
 
     a = p.parse_args(argv)
     return a.fn(a)

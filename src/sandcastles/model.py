@@ -26,6 +26,7 @@ class Tile:
     buckets: int = 0
     birds: int = 0
     starter: bool = False
+    number: int | None = None  # the tile's printed number (bottom centre); the starter has none
 
     def to_dict(self) -> dict:
         d = asdict(self)

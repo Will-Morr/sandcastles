@@ -39,6 +39,8 @@ def contact_sheet(res: PipelineResult, gap: int = 8) -> np.ndarray:
         label = f"{'S ' if rd.sky else ''}{rd.lo}/{rd.hi}"
         if rd.birds:
             label += f" b{rd.birds}"
+        if c.tile_id is not None:
+            label += f" #{c.tile_id}" + ("*" if c.source == "table" else "")
         cv2.putText(tile, label, (4, n - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (0, 0, 0), 3)
         cv2.putText(tile, label, (4, n - 6), cv2.FONT_HERSHEY_SIMPLEX, 0.5, (255, 255, 255), 1)
         y0 = (rows - 1 - c.row) * (n + gap)
@@ -220,8 +222,8 @@ STEPS = [
      "slots that were full enough to count. Numbers are lower/upper row counts."),
      _step_windows),
     ("detections", "7. Final reading",
-     ("Every detection on every tile, with the per-tile window counts and birds. This is what gets "
-     "scored."),
+     ("Every detection on every tile, with the per-tile window counts and birds. #n is the tile "
+     "identified by its printed number; * means its contents came from the table of known tiles."),
      _step_detections),
 ]
 
