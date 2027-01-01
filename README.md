@@ -205,6 +205,7 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.8.2**: the known-tile table is complete: all 90 numbered tiles plus the starter (tile 25 turned up in a vote). 6 more votes were labelled by a sub-agent. Every one of the 51 labelled photos has the right total with the table. With each castle left out of everything learned, 45 of 51 totals are right.
 - **0.8.1** (from three player reports)
   - The review image draws bird counts and item boxes from the scored contents, so it always matches the total. It used to show a bird the vision saw on a tile the table says has none.
   - Close appearance calls are settled by the vision's own reading: if exactly one of the near-equal known tiles has the windows and sky the vision saw, that's the tile (`look+contents`). This fixed cloudy sky tile 6 being read as tile 29, and a blurry photo missing tile 83's red star pair.

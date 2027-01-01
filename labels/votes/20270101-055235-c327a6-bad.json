@@ -1,0 +1,139 @@
+{
+ "note": "Hand-labelled from live vote 20270101-055235-c327a6-bad (overhead photo; first image has glare; paired photo resolves numbers). Sky tiles are given where they settled.",
+ "castle": "20270101-055235-c327a6",
+ "tiles": [
+  {
+   "row": 0,
+   "col": 0,
+   "lo": 2,
+   "hi": 3,
+   "stars": [
+    "pink"
+   ],
+   "number": 41
+  },
+  {
+   "row": 0,
+   "col": 1,
+   "lo": 2,
+   "hi": 2,
+   "number": 31
+  },
+  {
+   "row": 0,
+   "col": 2,
+   "lo": 2,
+   "hi": 2,
+   "starter": true
+  },
+  {
+   "row": 0,
+   "col": 3,
+   "stars": [
+    "blue"
+   ],
+   "shells": 1,
+   "number": 63
+  },
+  {
+   "row": 0,
+   "col": 4,
+   "lo": 2,
+   "hi": 1,
+   "stars": [
+    "red"
+   ],
+   "number": 72
+  },
+  {
+   "row": 1,
+   "col": 0,
+   "lo": 3,
+   "hi": 3,
+   "number": 49
+  },
+  {
+   "row": 1,
+   "col": 1,
+   "hi": 1,
+   "stars": [
+    "yellow"
+   ],
+   "shells": 1,
+   "number": 68
+  },
+  {
+   "row": 1,
+   "col": 2,
+   "lo": 2,
+   "hi": 2,
+   "number": 32
+  },
+  {
+   "row": 1,
+   "col": 3,
+   "lo": 1,
+   "hi": 2,
+   "buckets": 1,
+   "number": 74
+  },
+  {
+   "row": 1,
+   "col": 4,
+   "lo": 3,
+   "hi": 3,
+   "stars": [
+    "red"
+   ],
+   "number": 83
+  },
+  {
+   "row": 2,
+   "col": 0,
+   "lo": 3,
+   "hi": 1,
+   "buckets": 1,
+   "number": 37
+  },
+  {
+   "row": 2,
+   "col": 1,
+   "sky": true,
+   "lo": 3,
+   "stars": [
+    "yellow"
+   ],
+   "number": 26
+  },
+  {
+   "row": 2,
+   "col": 2,
+   "lo": 3,
+   "hi": 4,
+   "shells": 1,
+   "number": 89
+  },
+  {
+   "row": 2,
+   "col": 4,
+   "lo": 4,
+   "hi": 4,
+   "number": 59
+  },
+  {
+   "row": 3,
+   "col": 0,
+   "shovels": 1,
+   "number": 9
+  },
+  {
+   "row": 3,
+   "col": 4,
+   "sky": true,
+   "lo": 1,
+   "buckets": 1,
+   "birds": 1,
+   "number": 13
+  }
+ ]
+}
