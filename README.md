@@ -98,6 +98,15 @@ The tile table also gives ground truth on photos nobody labelled:
 
 ### Adding labels
 
+Live votes are labelled in `labels/votes/<vote id>.json`, one file per vote, with the usual schema plus a `castle` id shared by every vote of the same castle. The vote photos themselves never go in the repo. To use them, copy the votes down and point the tools at the copy:
+```bash
+rsync -a --include='*/' --include='photo.jpg' --include='meta.json' --exclude='*' \
+  root@137.184.223.114:/var/lib/sandcastles/feedback/ votes/
+uv run python tools/label_sheet.py votes/<id>/photo.jpg -o sheet.jpg --draft draft.json   # labelling aid
+SANDCASTLES_VOTES_DIR=votes uv run python tools/build_tile_db.py                            # same for the train_* scripts
+uv run sandcastles eval labels/votes --photos votes --holdout
+```
+
 - Label whole castles in the usual JSON. Give every tile its `number`.
 - For several photos of one castle, use one shared `board_x.json` with `board_x_1.jpg`, `board_x_2.jpg` …. Add `"castle": "<id>"` if the castle already has a label file under another name.
 - Then rebuild the learned parts:
@@ -160,6 +169,16 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.7.0**
+  - 18 live votes were hand-labelled (7 castles) by sub-agents, following a written schema. The labels are in `labels/votes/`; the photos stay private on the server.
+  - The known-tile table now has 83 tiles.
+  - Birds fall back to black wing tips when no white gull shape is found. That takes birds from 61 to 67 right on the 70 labelled sky tiles.
+  - Adds `eval --photos` for scoring vote labels against a local copy of the votes.
+  - Honest results, with each castle left out of everything learned:
+    - the 4 fixtures all read exactly;
+    - multi-view error fell from 55 to 48 points;
+    - the labelled votes: 11 of 18 exact, 16 points of error in total.
+  - With the full table, 15 of the 18 votes score exactly.
 - **0.6.1**
   - Yellow starfish colour is now judged relative to each tile's sand. Under warm light the sand itself fell in the yellow range, and two live votes scored 149 and 167 from fake starfish; they now read 41 and 36.
   - A yellow "starfish" overlapping a shell is treated as the golden shell's ridges.

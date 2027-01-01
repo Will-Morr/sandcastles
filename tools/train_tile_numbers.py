@@ -12,12 +12,13 @@ leave-one-photo-out accuracy against confidence cut-off, to pick
 
 from __future__ import annotations
 
+import os
 import sys
 from pathlib import Path
 
 import numpy as np
 
-from sandcastles.cli import labelled_photos
+from sandcastles.cli import labelled_photos, labelled_votes, photo_id
 from sandcastles.model import Castle
 from sandcastles.pipeline import CastleReader
 from sandcastles.vision import tilenum
@@ -30,7 +31,10 @@ OUT = ROOT / "src/sandcastles/vision/digits.npz"
 def main() -> int:
     reader = CastleReader()
     X, y, src, strips = [], [], [], []
-    for photo, label in labelled_photos(ROOT / "tests/fixtures") + labelled_photos(ROOT / "tests/fixtures/multiview"):
+    pairs = labelled_photos(ROOT / "tests/fixtures") + labelled_photos(ROOT / "tests/fixtures/multiview")
+    if os.environ.get("SANDCASTLES_VOTES_DIR"):  # local copy of the live votes, labelled in labels/votes
+        pairs += labelled_votes(ROOT / "labels/votes", os.environ["SANDCASTLES_VOTES_DIR"])
+    for photo, label in pairs:
         res = reader.read(photo)
         want = {(r, c): t for r, c, t in Castle.load(label).tiles()}
         found = {(c.row, c.col) for c in res.cells}
@@ -42,13 +46,13 @@ def main() -> int:
             if t is None or t.number is None:
                 continue
             s = tilenum.strip(res.image, cell.quad, UPS[res.up])
-            strips.append((photo.stem, t.number, s))
+            strips.append((photo_id(photo), t.number, s))
             gs = tilenum.glyphs(s)
             if len(gs) == len(str(t.number)):
                 for g, ch in zip(gs, str(t.number), strict=True):
                     X.append(tilenum.glyph_feature(g))
                     y.append(int(ch))
-                    src.append(photo.stem)
+                    src.append(photo_id(photo))
     np.savez_compressed(OUT, X=np.array(X, np.float16), y=np.array(y, np.int8), src=np.array(src))
     tilenum._all_examples.cache_clear()
     print(f"wrote {OUT.relative_to(ROOT)}: {len(y)} glyphs from {len(strips)} tiles")

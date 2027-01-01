@@ -16,6 +16,7 @@ import numpy as np
 from .config import VisionConfig
 from .lattice import in_ranges
 from .numerals import ITEMS, read_numerals
+from .wingtips import count_birds
 
 
 @dataclass
@@ -328,6 +329,11 @@ class TileReader:
         bird_mask = np.zeros_like(sky_mask)
         if is_sky:
             birds, bird_mask = self._birds(hsv, sky_mask, dets)
+            if birds == 0 and cfg.wingtip_fallback:
+                # Nothing white and bird-shaped: look for the gulls' black wing tips instead.
+                birds, marks = count_birds(tile)
+                birds = min(birds, cfg.wingtip_max_birds)
+                dets += [Detection("bird", b, 0.0) for b in marks]
 
         masks = None
         if debug:

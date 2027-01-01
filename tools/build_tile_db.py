@@ -24,13 +24,14 @@ from pathlib import Path
 
 import numpy as np
 
-from sandcastles.cli import labelled_photos
+from sandcastles.cli import labelled_photos, labelled_votes
 from sandcastles.model import Castle
 from sandcastles.pipeline import CastleReader
 from sandcastles.tiledb import appearance
 
 ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "src/sandcastles/data"
+MAX_REFS = 2  # reference views kept per tile per castle (different photos of one castle add little)
 CONTENT = ("sky", "lo", "hi", "stars", "shells", "shovels", "buckets", "birds")
 
 
@@ -43,7 +44,7 @@ def main() -> int:
     vote_labels = sorted((ROOT / "labels/votes").glob("*.json"))
     votes_dir = os.environ.get("SANDCASTLES_VOTES_DIR")
     if votes_dir:  # a local copy of the live votes: <id>/photo.jpg
-        pairs += [(p, lab) for lab in vote_labels if (p := Path(votes_dir) / lab.stem / "photo.jpg").exists()]
+        pairs += labelled_votes(ROOT / "labels/votes", votes_dir)
     table: dict[int, dict] = {}
     for label in sorted({lab for _, lab in pairs} | set(vote_labels)):
         cid = castle_id(label)
@@ -67,6 +68,7 @@ def main() -> int:
 
     reader = CastleReader()
     X, num, cas = [], [], []
+    seen: dict[tuple[int, str], int] = {}
     for photo, label in pairs:
         res = reader.read(photo)
         want = {(r, c): t for r, c, t in Castle.load(label).tiles()}
@@ -77,6 +79,9 @@ def main() -> int:
         for cell in res.cells:
             t = want.get((cell.row, cell.col))
             if t is not None and t.number is not None:
+                if seen.get((t.number, castle_id(label)), 0) >= MAX_REFS:
+                    continue
+                seen[(t.number, castle_id(label))] = seen.get((t.number, castle_id(label)), 0) + 1
                 X.append(appearance(cell.image))
                 num.append(t.number)
                 cas.append(castle_id(label))

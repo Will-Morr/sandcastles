@@ -114,6 +114,20 @@ def castle_id(label: Path) -> str:
     return json.loads(Path(label).read_text()).get("castle", Path(label).stem)
 
 
+def photo_id(photo: Path) -> str:
+    """A photo's name for reports and holdout: its stem, or for a vote
+    (<id>/photo.jpg) the vote id."""
+    photo = Path(photo)
+    return photo.parent.name if photo.stem == "photo" else photo.stem
+
+
+def labelled_votes(labels: str | Path, photos: str | Path) -> list[tuple[Path, Path]]:
+    """(photo, label) pairs for labels named after vote ids (labels/votes/<id>.json)
+    whose photos sit in a local copy of the votes (<photos>/<id>/photo.jpg)."""
+    return [(p, lab) for lab in sorted(Path(labels).glob("*.json"))
+            if (p := Path(photos) / lab.stem / "photo.jpg").exists()]
+
+
 def _cmd_eval(a) -> int:
     """Score every labelled photo in a folder against its labels."""
     from .pipeline import CastleReader
@@ -121,13 +135,13 @@ def _cmd_eval(a) -> int:
 
     reader = CastleReader(VisionConfig.from_json(a.config) if a.config else None)
     bad = 0
-    pairs = labelled_photos(a.folder)
+    pairs = labelled_votes(a.folder, a.photos) if a.photos else labelled_photos(a.folder)
     from . import tiledb
     from .vision import numerals, tilenum
 
     photos_of: dict[str, set[str]] = {}
     for photo, label in pairs:
-        photos_of.setdefault(castle_id(label), set()).add(photo.stem)
+        photos_of.setdefault(castle_id(label), set()).add(photo_id(photo))
     held = (numerals.HOLDOUT, tilenum.HOLDOUT, tiledb.HOLDOUT)
     identified = total_tiles = 0
     for photo, label in pairs:
@@ -142,7 +156,7 @@ def _cmd_eval(a) -> int:
         try:
             res = reader.read(photo)
         except Exception as e:  # noqa: BLE001 - report and keep going
-            print(f"{photo.stem}: ERROR {e}")
+            print(f"{photo_id(photo)}: ERROR {e}")
             bad += 1
             continue
         identified += sum(c.source == "table" for c in res.cells)
@@ -151,7 +165,7 @@ def _cmd_eval(a) -> int:
         exp = score(want).total
         ok = not errs and res.score.total == exp
         bad += not ok
-        print(f"{photo.stem}: {'ok ' if ok else 'BAD'} read {res.score.total}, expected {exp}, {len(errs)} tile errors")
+        print(f"{photo_id(photo)}: {'ok ' if ok else 'BAD'} read {res.score.total}, expected {exp}, {len(errs)} tile errors")
         for e in errs:
             print(f"    {e}")
     for h in held:
@@ -234,6 +248,7 @@ def main(argv: list[str] | None = None) -> int:
     e = sub.add_parser("eval", help="check every labelled photo in a folder (x.jpg + x.json)")
     e.add_argument("folder", nargs="?", default="tests/fixtures")
     e.add_argument("--config", help="JSON file overriding VisionConfig values")
+    e.add_argument("--photos", help="labels are named by vote id; photos are in PHOTOS/<id>/photo.jpg")
     e.add_argument("--holdout", action="store_true",
                    help="leave each castle's own photos and labels out of everything learned (honest accuracy)")
     e.set_defaults(fn=_cmd_eval)

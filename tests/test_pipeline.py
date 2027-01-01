@@ -67,7 +67,7 @@ def test_multiview_ratchet():
     from sandcastles.cli import castle_id, labelled_photos
     from sandcastles.vision import numerals, tilenum
 
-    MIN_EXACT, MAX_ERROR = 4, 58  # exact totals; summed |read - true| over all 14 photos
+    MIN_EXACT, MAX_ERROR = 6, 50  # exact totals; summed |read - true| over all 14 photos
     pairs = labelled_photos(MULTI) + labelled_photos(FIX)
     photos_of: dict[str, set[str]] = {}
     for photo, label in pairs:
@@ -118,7 +118,7 @@ def test_known_tile_table_is_consistent():
 def test_unknown_tiles_fall_back_to_vision():
     from sandcastles import tiledb
 
-    tiledb.HOLDOUT.update({"castle_01", "castle_02", "castle_03", "castle_04", "board_a"})
+    tiledb.HOLDOUT.update({c for e in tiledb._table().values() for c in e["castles"]})  # forget every castle
     try:
         res = CastleReader().read(FIX / "castle_02.jpg")
     finally:

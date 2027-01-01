@@ -14,6 +14,7 @@ labels (the grid was misread) are skipped. Run after adding labelled photos:
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from collections import Counter
 from pathlib import Path
@@ -21,7 +22,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from sandcastles.cli import labelled_photos
+from sandcastles.cli import labelled_photos, labelled_votes, photo_id
 from sandcastles.model import Castle
 from sandcastles.pipeline import CastleReader
 from sandcastles.vision import numerals
@@ -42,6 +43,8 @@ def collect() -> tuple[list, list, list]:
     X0, y0, _ = numerals._all_examples()
     feats, labels, srcs = [], [], []
     pairs = labelled_photos(ROOT / "tests/fixtures") + labelled_photos(ROOT / "tests/fixtures/multiview")
+    if os.environ.get("SANDCASTLES_VOTES_DIR"):  # local copy of the live votes, labelled in labels/votes
+        pairs += labelled_votes(ROOT / "labels/votes", os.environ["SANDCASTLES_VOTES_DIR"])
     for photo, label in pairs:
         res = reader.read(photo)
         want = {(r, c): t for r, c, t in Castle.load(label).tiles()}
@@ -66,7 +69,7 @@ def collect() -> tuple[list, list, list]:
                     need[v] -= 1
             feats += cands
             labels += lab
-            srcs += [photo.stem] * len(cands)
+            srcs += [photo_id(photo)] * len(cands)
     return feats, labels, srcs
 
 
