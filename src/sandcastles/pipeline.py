@@ -24,7 +24,7 @@ from .model import Castle, Tile
 
 # Bump when readings can change (vision code, config defaults or scoring rules),
 # and note it in the README's changelog. Shown on the website and saved with votes.
-PIPELINE_VERSION = "0.8.0"
+PIPELINE_VERSION = "0.8.1"
 from .scoring import Score, score
 from .vision import lattice as L
 from .vision.config import VisionConfig
@@ -43,6 +43,7 @@ WHY_CLEAR = "clear number"  # number read clearly; appearance not sure enough to
 WHY_VETO = "look overruled number"  # a near-certain appearance beat a clear number
 WHY_LOOK_NONE = "look, no number"  # no number could be read; clear appearance match
 WHY_LOOK_WEAK = "look, weak number"  # number read only weakly; clear appearance match
+WHY_CONTENTS = "look+contents"  # close looks; only one has the windows and sky the vision saw
 WHY_NONE = "unidentified"  # neither number nor appearance was convincing
 WHY_DUP = "duplicate number"  # another tile claimed the same number and looked more like it
 WHY_STARTER = "starter"  # the door tile: fixed contents, no number
@@ -251,6 +252,8 @@ class CastleReader:
             elif look_ok:
                 cr.tile_id = cr.look.number
                 cr.why = WHY_VETO if clear else WHY_LOOK_NONE if tn.value is None else WHY_LOOK_WEAK
+            elif not clear and (tid := _by_contents(cr, cfg)) is not None:
+                cr.tile_id, cr.why = tid, WHY_CONTENTS
         # Two tiles can't share a number. If exactly one of them also looks like that
         # tile, keep it; otherwise trust none of them.
         claims: dict[int, list] = {}
@@ -275,6 +278,23 @@ class CastleReader:
                 cr.disagree = _diff(cr.vision, known)
             else:
                 castle[cr.row, cr.col].number = cr.tile_id
+
+
+def _by_contents(cr: CellResult, cfg: VisionConfig) -> int | None:
+    """Break a close appearance call with the vision's own reading: among the known
+    tiles that look nearly as alike as the best, if exactly one has the sky and the
+    window counts the vision saw, it's that one (e.g. cloudy sky tile 6, no windows,
+    against cloudy sky tile 29 with three)."""
+    if cr.look is None or not cr.look.ranked or cr.look.similarity < cfg.contents_min_similarity:
+        return None
+    v = cr.vision
+    close = [n for n, sim in cr.look.ranked if cr.look.similarity - sim <= cfg.contents_close]
+    fits = []
+    for n in close:
+        t = tiledb.lookup(n)
+        if t is not None and (t.sky, t.lo, t.hi) == (v.sky, v.lo, v.hi):
+            fits.append(n)
+    return fits[0] if len(fits) == 1 and len(close) > 1 else None
 
 
 def _diff(vision: Tile | None, table: Tile) -> list[str]:

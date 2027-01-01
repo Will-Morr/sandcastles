@@ -70,6 +70,8 @@ class VisionConfig:
     tile_number_sure_dist: float = 2.5  # ...to be trusted without the appearance match
     look_only_min_similarity: float = 0.7  # with no number read: appearance match this close...
     look_only_min_margin: float = 0.12  # ...and this far ahead of the runner-up identifies the tile
+    contents_min_similarity: float = 0.85  # close looks are settled by the vision's windows and sky
+    contents_close: float = 0.08  # ...among known tiles within this similarity of the best
     look_veto_min_similarity: float = 0.9  # a look this close...
     look_veto_min_margin: float = 0.15  # ...and this clear overrules even a clearly read number
     wingtip_fallback: bool = True  # count birds by black wing tips when no white bird shape is found
@@ -132,6 +134,7 @@ class VisionConfig:
     min_bird_area: float = 0.0035
     max_bird_area: float = 0.06
     min_split_bird_area: float = 0.009  # birds recovered from a cloud overlap
+    edge_bird_needs_wingtip: bool = True  # a white shape at the tile edge must show a black wing tip
     cloud_min_solidity: float = 0.8  # smoother than this = cloud
 
     @classmethod

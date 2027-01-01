@@ -152,12 +152,17 @@ def review_image(res: PipelineResult, title: str = "Sandcastles score", row_y: d
             ImageDraw.Draw(mask).rounded_rectangle((0, 0, T - 1, T - 1), radius=10, fill=255)
             img.paste(timg, (x, y), mask)
 
-    # Highlight items so they're easy to check.
+    # Highlight items so they're easy to check. Drawn from what is scored: a tile whose
+    # contents came from the known-tile table shows at most as many boxes of each item
+    # as the table has (the vision may have seen, say, a star where the table has a bucket).
     k = T / res.cells[0].image.shape[0] if res.cells else 1
     for (r, c), cr in pos.items():
         x, y = cell_xy(r, c)
+        final = settled[r, c]
+        left = {"shell": final.shells, "shovel": final.shovels, "bucket": final.buckets}
         for det in cr.reading.detections:
-            if det.label in ITEM_RGB:
+            if det.label in ITEM_RGB and left[det.label] > 0:
+                left[det.label] -= 1
                 bx, by, bw, bh = (v * k for v in det.box)
                 d.rounded_rectangle((x + bx - 3, y + by - 3, x + bx + bw + 3, y + by + bh + 3), radius=8,
                                     outline=ITEM_RGB[det.label], width=3)
@@ -182,13 +187,14 @@ def review_image(res: PipelineResult, title: str = "Sandcastles score", row_y: d
             d.ellipse((cx - 9, cy - 9, cx + 9, cy + 9), fill=PANEL)
             d.ellipse((cx - 6, cy - 6, cx + 6, cy + 6), fill=STAR_RGB[p.color])
 
-    # Bird counts on sky tiles.
-    for (r, c), cr in pos.items():
-        if cr.reading.birds:
+    # Bird counts on sky tiles: the counts that are scored, so the picture matches the total.
+    for (r, c) in pos:
+        birds = settled[r, c].birds
+        if birds:
             x, y = cell_xy(r, c)
             d.rounded_rectangle((x + T - 82, y + 4, x + T - 4, y + 48), radius=15, fill=PANEL)
             _icon(d, "birds", x + T - 60, y + 26, 38)
-            d.text((x + T - 24, y + 24), str(cr.reading.birds), font=_font(32, "bold"), fill=INK, anchor="mm")
+            d.text((x + T - 24, y + 24), str(birds), font=_font(32, "bold"), fill=INK, anchor="mm")
 
     for w in sc.window_rows:
         if w.row >= rows_used:

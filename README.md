@@ -101,7 +101,7 @@ It posts the photo again to `/api/steps`, which runs `CastleReader.read(img, deb
 Every tile records `why` it was identified (or not), alongside `number_read`, `number_dist`, `look`, `tile_id` and `source`. The possible values:
 - `number+look`, `clear number`, `look overruled number`;
 - `look, no number`, `look, weak number`;
-- `duplicate number`, `unidentified`, `starter`.
+- `look+contents`, `duplicate number`, `unidentified`, `starter`.
 
 Each tile also records the vision's own reading (`vision`), and `disagree` lists where that differs from the table, e.g. `lo 3>4`. Disagreements point to a wrong identification or a vision bug. `info` adds per-stage `timing_ms`, counts of each `why`, `from_table` and `vision_disagrees`. All of this is saved in every upload's and vote's `meta.json`.
 
@@ -205,6 +205,10 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.8.1** (from three player reports)
+  - The review image draws bird counts and item boxes from the scored contents, so it always matches the total. It used to show a bird the vision saw on a tile the table says has none.
+  - Close appearance calls are settled by the vision's own reading: if exactly one of the near-equal known tiles has the windows and sky the vision saw, that's the tile (`look+contents`). This fixed cloudy sky tile 6 being read as tile 29, and a blurry photo missing tile 83's red star pair.
+  - A white shape touching the tile's edge counts as a bird only if it has a black wing tip, so the cut-off edge of a cloud is no longer a bird.
 - **0.8.0**
   - The known-tile table has 89 of the 90 numbered tiles; only tile 25 hasn't been photographed yet. Added 3 castles the player photographed (`castle_05`–`07`) and 6 more labelled votes, all labelled by sub-agents.
   - Identification:

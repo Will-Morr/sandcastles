@@ -80,6 +80,7 @@ class Match:
     number: int | None
     similarity: float
     margin: float  # lead over the best different tile
+    ranked: tuple = ()  # ((number, similarity), ...) best first, a few runners-up included
 
 
 def match(tile: np.ndarray) -> Match:
@@ -97,4 +98,4 @@ def match(tile: np.ndarray) -> Match:
     ranked = sorted(best.items(), key=lambda kv: -kv[1])
     top, s1 = ranked[0]
     s2 = ranked[1][1] if len(ranked) > 1 else -1.0
-    return Match(top, round(s1, 4), round(s1 - s2, 4))
+    return Match(top, round(s1, 4), round(s1 - s2, 4), tuple((n, round(v, 4)) for n, v in ranked[:5]))

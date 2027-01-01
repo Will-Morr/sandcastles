@@ -16,7 +16,7 @@ import numpy as np
 from .config import VisionConfig
 from .lattice import in_ranges
 from .numerals import ITEMS, read_numerals
-from .wingtips import count_birds
+from .wingtips import count_birds, wingtip_marks
 
 
 @dataclass
@@ -328,7 +328,7 @@ class TileReader:
         birds = 0
         bird_mask = np.zeros_like(sky_mask)
         if is_sky:
-            birds, bird_mask = self._birds(hsv, sky_mask, dets)
+            birds, bird_mask = self._birds(hsv, sky_mask, dets, tile)
             if birds == 0 and cfg.wingtip_fallback:
                 # Nothing white and bird-shaped: look for the gulls' black wing tips instead.
                 birds, marks = count_birds(tile)
@@ -404,9 +404,12 @@ class TileReader:
         floor = int(np.clip(np.median(s[sand]) + cfg.window_rel_s, cfg.window_min_s, cfg.window_hsv[0][0][1]))
         return [((lo[0], min(lo[1], floor), lo[2]), hi) for lo, hi in cfg.window_hsv]
 
-    def _birds(self, hsv: np.ndarray, sky_mask: np.ndarray, dets: list[Detection]) -> tuple[int, np.ndarray]:
+    def _birds(self, hsv: np.ndarray, sky_mask: np.ndarray, dets: list[Detection],
+               tile: np.ndarray | None = None) -> tuple[int, np.ndarray]:
         """Birds and clouds are both white on the sky. Clouds are smooth,
-        convex shapes; a bird's wings make a blob with a low hull fill."""
+        convex shapes; a bird's wings make a blob with a low hull fill. A cloud cut
+        off by the tile's edge loses that convexity, so a white shape touching the
+        edge counts only if it has a gull's black wing tip."""
         cfg = self.cfg
         n = hsv.shape[0]
         _, s, v = cv2.split(hsv)
@@ -424,9 +427,17 @@ class TileReader:
         white = cv2.morphologyEx(white, cv2.MORPH_CLOSE, _ellipse(n // 48))
         count = 0
         min_a, max_a = cfg.min_bird_area * n * n, cfg.max_bird_area * n * n
+        marks = None
         for b in _blobs(white, min_a, fill=False):
             if b.solidity >= cfg.cloud_min_solidity:
                 continue  # a cloud
+            x, y, w, h = b.box
+            if cfg.edge_bird_needs_wingtip and tile is not None and (
+                    x <= 1 or y <= 1 or x + w >= n - 1):
+                if marks is None:
+                    marks = wingtip_marks(tile)
+                if not any(mx < x + w and x < mx + mw and my < y + h and y < my + mh for mx, my, mw, mh in marks):
+                    continue  # the cut-off edge of a cloud
             if b.area <= max_a:
                 count += 1
                 dets.append(Detection("bird", b.box, round(b.solidity, 2)))

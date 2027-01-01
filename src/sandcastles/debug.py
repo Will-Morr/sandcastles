@@ -202,6 +202,7 @@ WHY_COLORS = {  # BGR border colour per identification reason (pipeline.WHY_*)
     "look overruled number": (0, 0, 255),
     "look, no number": (0, 200, 255),
     "look, weak number": (0, 140, 255),
+    "look+contents": (255, 200, 0),
     "duplicate number": (200, 0, 200),
     "starter": (200, 200, 200),
     "unidentified": (90, 90, 90),
@@ -263,7 +264,7 @@ STEPS = [
     ("identify", "8. Tile identification",
      ("How each tile was recognised. 'number' is the printed number as read, with its glyph distance "
       "(under 2.5 counts as clear); 'look' is the closest-looking known tile, with similarity and lead "
-      "over the runner-up. Border: green number and look agree, blue clear number, orange look alone, "
+      "over the runner-up. Border: green number and look agree, blue clear number, orange look alone, cyan close looks settled by windows and sky, "
       "red look overruled the number, purple duplicate number, grey unidentified. 'vision:' lines are "
       "where the colour reading differed from the table (vision > table)."),
      _step_identify),
