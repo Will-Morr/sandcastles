@@ -1,6 +1,6 @@
 [project]
 name = "sandcastles"
-version = "0.6.0"
+version = "0.6.1"
 description = "Score Sandcastles board game castles from a photo with a classical CV pipeline"
 readme = "README.md"
 authors = [

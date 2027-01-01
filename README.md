@@ -160,6 +160,10 @@ uv run pytest
 
 The page footer and `/healthz` show the pipeline version (`PIPELINE_VERSION` in `pipeline.py`). Votes save it too.
 
+- **0.6.1**
+  - Yellow starfish colour is now judged relative to each tile's sand. Under warm light the sand itself fell in the yellow range, and two live votes scored 149 and 167 from fake starfish; they now read 41 and 36.
+  - A yellow "starfish" overlapping a shell is treated as the golden shell's ridges.
+  - On the 19 live votes, the vision now agrees with the known-tile table on 97% of starfish readings (77% before).
 - **0.6.0**
   - Tiles are identified by their printed number and their appearance, and known tiles take their contents from the table of 59 labelled tiles.
   - With the full table, 15 of 18 labelled photos score exactly. The misses are one tile out of frame, one far-away shot, and one photo with a small tile error that still scores right.

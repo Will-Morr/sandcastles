@@ -21,7 +21,7 @@ from .model import Castle, Tile
 
 # Bump when readings can change (vision code, config defaults or scoring rules),
 # and note it in the README's changelog. Shown on the website and saved with votes.
-PIPELINE_VERSION = "0.6.0"
+PIPELINE_VERSION = "0.6.1"
 from .scoring import Score, score
 from .vision import lattice as L
 from .vision.config import VisionConfig

@@ -106,6 +106,15 @@ def _spikes(cnt: np.ndarray, size: float) -> int:
     return int(np.sum(d.reshape(-1, 4)[:, 3] / 256.0 > 0.12 * size))
 
 
+def _overlap(a, b) -> float:
+    """Intersection area over the smaller box's area."""
+    ax, ay, aw, ah = a
+    bx, by, bw, bh = b
+    w = min(ax + aw, bx + bw) - max(ax, bx)
+    h = min(ay + ah, by + bh) - max(ay, by)
+    return max(w, 0) * max(h, 0) / max(min(aw * ah, bw * bh), 1)
+
+
 def _inside(pt, box, pad=0) -> bool:
     x, y, w, h = box
     return x - pad <= pt[0] <= x + w + pad and y - pad <= pt[1] <= y + h + pad
@@ -159,6 +168,8 @@ class TileReader:
         yellow_solid = []  # convex yellow blobs: golden shell halves, not stars
         star_masks = {}
         for color, ranges in cfg.star_hsv.items():
+            if color == "yellow":
+                ranges = self._yellow_ranges(hsv, ranges)
             star_masks[color] = in_ranges(hsv, ranges)
             for b in _blobs(star_masks[color], min_star, close):
                 spiky = b.spikes >= cfg.min_star_spikes or b.solidity <= cfg.max_star_solidity
@@ -241,6 +252,8 @@ class TileReader:
             if b.area >= min_item and digit >= cfg.golden_shell_min_white:
                 shells += 1
                 label = "shell"
+            elif b.area > cfg.max_solid_yellow_star * area:
+                continue  # far bigger than a starfish: a patch of sunlit sand
             else:
                 stars.append("yellow")
                 label = "star:yellow"
@@ -281,6 +294,12 @@ class TileReader:
             dets.append(d)
             items.append(d)
         shells, shovels, buckets = counts["shell"], counts["shovel"], counts["bucket"]
+
+        # A golden shell's yellow ridges can pass for a starfish beside it.
+        for d in [d for d in dets if d.label == "star:yellow"]:
+            if any(_overlap(d.box, i.box) > 0.2 for i in items if i.label == "shell"):
+                dets.remove(d)
+                stars.remove("yellow")
 
         # ---- windows ------------------------------------------------------------
         wmask = in_ranges(hsv, self._window_ranges(hsv))
@@ -346,6 +365,26 @@ class TileReader:
         d = np.abs(h.astype(np.int16) - int(mh))
         hue_far = np.minimum(d, 180 - d) > cfg.white_min_hue_dist
         return ((v > mv + cfg.white_rel_v) & (hue_far | (s < cfg.white_rel_s * ms))).astype(np.uint8) * 255
+
+    def _sand_stats(self, hsv: np.ndarray) -> tuple[float, float, float] | None:
+        """Median (H, S, V) of this tile's plain sand, or None if too little is visible."""
+        h, s, v = cv2.split(hsv)
+        sand = (h >= 12) & (h <= 26) & (s < self.cfg.window_sand_max_s) & (v > 90)
+        if sand.sum() < 0.1 * sand.size:
+            return None
+        return float(np.median(h[sand])), float(np.median(s[sand])), float(np.median(v[sand]))
+
+    def _yellow_ranges(self, hsv: np.ndarray, ranges: list) -> list:
+        """Yellow starfish sit a few hue steps above and a little more saturated than the
+        tile's own sand (measured: +7..10 hue, +10..20 S). Under warm light the sand itself
+        falls in the fixed yellow range, so raise the floor to just above the sand."""
+        st = self._sand_stats(hsv)
+        if st is None:
+            return ranges
+        mh, ms, _ = st
+        cfg = self.cfg
+        return [((max(lo[0], int(mh + cfg.yellow_rel_h)), max(lo[1], int(ms + cfg.yellow_rel_s)), lo[2]), hi)
+                for lo, hi in ranges]
 
     def _window_ranges(self, hsv: np.ndarray) -> list:
         """Window colour ranges with the saturation floor set relative to this
