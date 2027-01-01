@@ -1,9 +1,14 @@
-"""Rebuild the table of known tiles from the labelled photos:
+"""Rebuild the table of known tiles from the labelled photos and vote labels:
 
 * src/sandcastles/data/tiles.json: tile number -> contents, with the castles
   each was labelled in. Stops if two labels of one number disagree.
 * src/sandcastles/data/tile_refs.npz: one appearance vector per labelled tile
   per photo (photos whose tiles don't line up with their labels are skipped).
+
+Live-vote labels live in labels/votes/<vote id>.json, without their photos
+(those stay private on the server). Their tile contents always go into the
+table. Their appearance references are added only when SANDCASTLES_VOTES_DIR
+points at a local copy of the votes (<id>/photo.jpg).
 
 A castle's id is its label file's "castle" field, else the label file's name.
 
@@ -13,6 +18,7 @@ A castle's id is its label file's "castle" field, else the label file's name.
 from __future__ import annotations
 
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -34,8 +40,12 @@ def castle_id(label: Path) -> str:
 
 def main() -> int:
     pairs = labelled_photos(ROOT / "tests/fixtures") + labelled_photos(ROOT / "tests/fixtures/multiview")
+    vote_labels = sorted((ROOT / "labels/votes").glob("*.json"))
+    votes_dir = os.environ.get("SANDCASTLES_VOTES_DIR")
+    if votes_dir:  # a local copy of the live votes: <id>/photo.jpg
+        pairs += [(p, lab) for lab in vote_labels if (p := Path(votes_dir) / lab.stem / "photo.jpg").exists()]
     table: dict[int, dict] = {}
-    for label in sorted({lab for _, lab in pairs}):
+    for label in sorted({lab for _, lab in pairs} | set(vote_labels)):
         cid = castle_id(label)
         for r, c, t in Castle.load(label).tiles():
             if t.number is None:
